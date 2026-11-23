@@ -49,6 +49,9 @@ export function NewFeedbackForm({ onCreated }: NewFeedbackFormProps) {
         maxLength={MAX_BODY_LENGTH}
         aria-label="Zpětná vazba"
       />
+      <p className="text-xs text-muted-foreground">
+        Poznámka se zveřejní jako issue na veřejném GitHubu. Jméno u ní uvedené nebude.
+      </p>
       <div className="flex justify-end">
         <Button onClick={handleSubmit} disabled={!body.trim() || isPosting} className="gap-2">
           {isPosting ? <Spinner className="size-4" /> : <Send className="size-4" />}

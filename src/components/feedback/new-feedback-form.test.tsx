@@ -10,6 +10,11 @@ beforeEach(() => {
 });
 
 describe("NewFeedbackForm", () => {
+  it("tells the author the note becomes a public GitHub issue", () => {
+    render(<NewFeedbackForm onCreated={vi.fn()} />);
+    expect(screen.getByText(/zveřejní jako issue na veřejném GitHubu/i)).toBeInTheDocument();
+  });
+
   it("disables submit when empty", () => {
     render(<NewFeedbackForm onCreated={vi.fn()} />);
     expect(screen.getByRole("button", { name: /Odeslat/i })).toBeDisabled();

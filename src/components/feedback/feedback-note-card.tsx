@@ -1,19 +1,24 @@
 'use client';
 
 import { useState } from 'react';
-import { Archive, ArchiveRestore, Trash2 } from 'lucide-react';
+import { ExternalLink, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
 import { ROLE_LABELS, ROLE_COLORS } from '@/lib/komunita/types';
+import {
+  FEEDBACK_PROGRESS_BADGE_CLASSES,
+  FEEDBACK_PROGRESS_LABELS,
+  type FeedbackProgress,
+} from '@/lib/feedback/status';
 import { cn } from '@/lib/utils';
 import type { FeedbackWithAuthor } from '@/lib/feedback/types';
 
 interface FeedbackNoteCardProps {
   feedback: FeedbackWithAuthor;
+  progress: FeedbackProgress;
   isAdmin: boolean;
-  onChanged: (feedback: FeedbackWithAuthor) => void;
   onDeleted: (id: string) => void;
 }
 
@@ -28,26 +33,8 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export function FeedbackNoteCard({ feedback, isAdmin, onChanged, onDeleted }: FeedbackNoteCardProps) {
+export function FeedbackNoteCard({ feedback, progress, isAdmin, onDeleted }: FeedbackNoteCardProps) {
   const [isSaving, setIsSaving] = useState(false);
-
-  const patch = async (payload: Record<string, unknown>) => {
-    setIsSaving(true);
-    try {
-      const res = await fetch(`/api/feedback/${feedback.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error();
-      const { data } = await res.json();
-      onChanged(data);
-    } catch {
-      toast.error('Nepodařilo se uložit změnu.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   const handleDelete = async () => {
     setIsSaving(true);
@@ -62,7 +49,6 @@ export function FeedbackNoteCard({ feedback, isAdmin, onChanged, onDeleted }: Fe
     }
   };
 
-  const isResolved = feedback.resolved_at !== null;
   const role = feedback.author?.role;
 
   return (
@@ -75,6 +61,12 @@ export function FeedbackNoteCard({ feedback, isAdmin, onChanged, onDeleted }: Fe
       <p className="whitespace-pre-wrap text-sm text-foreground">{feedback.body}</p>
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <Badge
+          variant="secondary"
+          className={cn('px-1.5 py-0 text-[10px]', FEEDBACK_PROGRESS_BADGE_CLASSES[progress])}
+        >
+          {FEEDBACK_PROGRESS_LABELS[progress]}
+        </Badge>
         <span className="font-medium text-foreground">{feedback.author?.name ?? 'Neznámý:á'}</span>
         {role && (
           <Badge variant="secondary" className={cn('px-1.5 py-0 text-[10px]', ROLE_COLORS[role])}>
@@ -84,30 +76,22 @@ export function FeedbackNoteCard({ feedback, isAdmin, onChanged, onDeleted }: Fe
         <span>· {formatDate(feedback.created_at)}</span>
       </div>
 
-      {isAdmin && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => patch({ resolved: !isResolved })}
-            disabled={isSaving}
-            className="gap-1"
-          >
-            {isSaving ? (
-              <Spinner className="size-3" />
-            ) : isResolved ? (
-              <ArchiveRestore className="size-3" />
-            ) : (
-              <Archive className="size-3" />
-            )}
-            {isResolved ? 'Obnovit' : 'Archivovat'}
+      <div className="flex flex-wrap gap-2">
+        {feedback.github_issue_url && (
+          <Button asChild size="sm" variant="outline" className="gap-1">
+            <a href={feedback.github_issue_url} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-3" />
+              Otevřít na GitHubu
+            </a>
           </Button>
+        )}
+        {isAdmin && (
           <Button size="sm" variant="ghost" onClick={handleDelete} disabled={isSaving} className="gap-1 text-destructive">
             {isSaving ? <Spinner className="size-3" /> : <Trash2 className="size-3" />}
             Smazat
           </Button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

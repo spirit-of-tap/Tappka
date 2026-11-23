@@ -202,3 +202,53 @@ describe("feedback active/resolved split", () => {
     });
   });
 });
+
+describe("feedback GitHub issue link", () => {
+  it("stores the issue number and URL", async () => {
+    await withRollback(async (client) => {
+      const author = await seedProfile(client, {
+        name: "A",
+        email: "github-link@studenti.czu.cz",
+        role: "student",
+      });
+      await asClaims(client, { sub: author.authId });
+
+      const { rows } = await client.query(
+        `insert into public.feedback
+           (author_profile_id, body, created_by_profile_id, updated_by_profile_id,
+            github_issue_number, github_issue_url)
+         values ($1, 'Nápad', $1, $1, 123, 'https://github.com/spirit-of-tap/Tappka/issues/123')
+         returning github_issue_number, github_issue_url`,
+        [author.profileId],
+      );
+
+      expect(rows[0].github_issue_number).toBe(123);
+      expect(rows[0].github_issue_url).toBe(
+        "https://github.com/spirit-of-tap/Tappka/issues/123",
+      );
+    });
+  });
+
+  it("rejects two notes pointing at the same issue", async () => {
+    await withRollback(async (client) => {
+      const author = await seedProfile(client, {
+        name: "A",
+        email: "github-dup@studenti.czu.cz",
+        role: "student",
+      });
+      await asClaims(client, { sub: author.authId });
+
+      const insert = (body: string) =>
+        client.query(
+          `insert into public.feedback
+             (author_profile_id, body, created_by_profile_id, updated_by_profile_id, github_issue_number)
+           values ($1, $2, $1, $1, 777)`,
+          [author.profileId, body],
+        );
+
+      await insert("first");
+      await expect(insert("second")).rejects.toThrow(/feedback_github_issue_number_idx/);
+    });
+  });
+});
+

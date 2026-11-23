@@ -7,34 +7,36 @@ import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription } from '@/
 import { usePersistedState } from '@/lib/hooks/use-persisted-state';
 import { NewFeedbackForm } from './new-feedback-form';
 import { FeedbackNoteCard } from './feedback-note-card';
+import type { FeedbackProgress } from '@/lib/feedback/status';
 import type { FeedbackWithAuthor } from '@/lib/feedback/types';
 
 interface FeedbackBoardProps {
   initialActive: FeedbackWithAuthor[];
   initialArchived: FeedbackWithAuthor[];
+  initialProgress: Record<string, FeedbackProgress>;
   isAdmin: boolean;
 }
 
 const EMPTY_ACTIVE = 'Zatím tu není žádná zpětná vazba. Buď první!';
-const EMPTY_ARCHIVED = 'Archiv je prázdný.';
+const EMPTY_ARCHIVED = 'Zatím žádný nápad nedoputoval do cíle.';
 
-export function FeedbackBoard({ initialActive, initialArchived, isAdmin }: FeedbackBoardProps) {
+export function FeedbackBoard({
+  initialActive,
+  initialArchived,
+  initialProgress,
+  isAdmin,
+}: FeedbackBoardProps) {
   const [activeTab, setActiveTab] = usePersistedState<string>('tappka:feedback:tab', 'active');
   const [active, setActive] = useState(initialActive);
   const [archived, setArchived] = useState(initialArchived);
+  const [progressById, setProgressById] = useState(initialProgress);
 
   const handleCreated = (feedback: FeedbackWithAuthor) => {
     setActive((prev) => [feedback, ...prev]);
-  };
-
-  const handleChanged = (updated: FeedbackWithAuthor) => {
-    setActive((prev) => prev.filter((f) => f.id !== updated.id));
-    setArchived((prev) => prev.filter((f) => f.id !== updated.id));
-    if (updated.resolved_at) {
-      setArchived((prev) => [updated, ...prev]);
-    } else {
-      setActive((prev) => [updated, ...prev]);
-    }
+    setProgressById((prev) => ({
+      ...prev,
+      [feedback.id]: feedback.github_issue_number === null ? 'unlinked' : 'idea',
+    }));
   };
 
   const handleDeleted = (id: string) => {
@@ -62,8 +64,8 @@ export function FeedbackBoard({ initialActive, initialArchived, isAdmin }: Feedb
           <FeedbackNoteCard
             key={f.id}
             feedback={f}
+            progress={progressById[f.id] ?? 'unlinked'}
             isAdmin={isAdmin}
-            onChanged={handleChanged}
             onDeleted={handleDeleted}
           />
         ))}
@@ -84,7 +86,7 @@ export function FeedbackBoard({ initialActive, initialArchived, isAdmin }: Feedb
           </TabsTrigger>
           <TabsTrigger value="archived">
             <Archive />
-            Archiv
+            Hotovo
             <TabsTriggerCount count={archived.length} />
           </TabsTrigger>
         </TabsList>
