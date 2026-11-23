@@ -40,3 +40,4 @@ export const feedback = pgTable("feedback", {
 	pgPolicy("Authors and admins can delete feedback", { as: "permissive", for: "delete", to: ["authenticated"], using: sql`((author_profile_id = current_profile_id()) OR is_admin())` }),
 	check("feedback_body_check", sql`(char_length(body) >= 1) AND (char_length(body) <= 4000)`),
 ]).enableRLS();
+

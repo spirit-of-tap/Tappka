@@ -251,4 +251,3 @@ describe("feedback GitHub issue link", () => {
     });
   });
 });
-
