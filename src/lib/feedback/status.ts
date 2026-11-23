@@ -1,15 +1,6 @@
 export type FeedbackProgress = 'idea' | 'in_progress' | 'bug' | 'done' | 'unlinked';
 
-export interface IssueStatus {
-  state: 'open' | 'closed';
-  labels: string[];
-}
-
-/** Structural input so pure status logic never depends on generated DB types. */
-export interface FeedbackProgressInput {
-  github_issue_number: number | null;
-  resolved_at: string | null;
-}
+export type IssueState = 'open' | 'closed';
 
 export const FEEDBACK_PROGRESS_LABELS: Record<FeedbackProgress, string> = {
   idea: 'Nápad',
@@ -33,25 +24,19 @@ export const FEEDBACK_PROGRESS_BADGE_CLASSES: Record<FeedbackProgress, string> =
 
 /**
  * GitHub is the source of truth: a closed issue wins, `feature` means work has
- * started. Notes without a usable issue fall back to the pre-GitHub behaviour,
- * where `resolved_at` alone means done.
+ * started, `bug` marks a fix.
  */
-export function deriveFeedbackProgress(
-  feedback: FeedbackProgressInput,
-  statuses: ReadonlyMap<number, IssueStatus>,
+export function deriveIssueProgress(
+  state: IssueState,
+  labels: readonly string[],
 ): FeedbackProgress {
-  const issueNumber = feedback.github_issue_number;
-  if (issueNumber === null) {
-    return feedback.resolved_at ? 'done' : 'unlinked';
-  }
-
-  const status = statuses.get(issueNumber);
-  if (!status) {
-    return feedback.resolved_at ? 'done' : 'unlinked';
-  }
-
-  if (status.state === 'closed') return 'done';
-  if (status.labels.includes('feature')) return 'in_progress';
-  if (status.labels.includes('bug')) return 'bug';
+  if (state === 'closed') return 'done';
+  if (labels.includes('feature')) return 'in_progress';
+  if (labels.includes('bug')) return 'bug';
   return 'idea';
+}
+
+/** Notes that never got an issue keep the pre-GitHub `resolved_at` meaning. */
+export function deriveNoteProgress(resolvedAt: string | null): FeedbackProgress {
+  return resolvedAt ? 'done' : 'unlinked';
 }

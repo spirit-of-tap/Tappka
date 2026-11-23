@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  ISSUE_TITLE_MAX_LENGTH,
-  buildIssueTitle,
-  createFeedbackIssue,
-  listIssueStatuses,
-} from './issues';
+import { createFeedbackIssue, listGitHubIssues } from './issues';
 
 const TOKEN = 'test-token';
 const API = 'https://api.github.com/repos/spirit-of-tap/Tappka/issues';
@@ -31,41 +26,19 @@ function jsonResponse(body: unknown, init: { ok?: boolean; status?: number } = {
   } as Response;
 }
 
-describe('buildIssueTitle', () => {
-  it('uses the first line verbatim', () => {
-    expect(buildIssueTitle('Přidejte tmavý režim')).toBe('Přidejte tmavý režim');
-  });
-
-  it('skips empty leading lines', () => {
-    expect(buildIssueTitle('\n\n  Až potom\nzbytek')).toBe('Až potom');
-  });
-
-  it('strips common markdown markers', () => {
-    expect(buildIssueTitle('## Nadpis')).toBe('Nadpis');
-    expect(buildIssueTitle('> citace')).toBe('citace');
-    expect(buildIssueTitle('- položka')).toBe('položka');
-    expect(buildIssueTitle('1. položka')).toBe('položka');
-    expect(buildIssueTitle('**tučně** a `kód`')).toBe('tučně a kód');
-  });
-
-  it('collapses inner whitespace', () => {
-    expect(buildIssueTitle('příliš    mnoho     mezer')).toBe('příliš mnoho mezer');
-  });
-
-  it('truncates long titles at a word boundary', () => {
-    const title = buildIssueTitle(
-      'Tohle je opravdu velmi dlouhý nadpis, který rozhodně přesahuje limit sedmdesáti dvou znaků',
-    );
-
-    expect([...title].length).toBeLessThanOrEqual(ISSUE_TITLE_MAX_LENGTH);
-    expect(title.endsWith('…')).toBe(true);
-    expect(title).not.toContain('  ');
-  });
-
-  it('falls back when the note has no usable text', () => {
-    expect(buildIssueTitle('   \n\n  ')).toBe('Zpětná vazba z Tappky');
-  });
-});
+function rawIssue(number: number, overrides: Record<string, unknown> = {}) {
+  return {
+    number,
+    title: `Issue ${number}`,
+    body: '',
+    state: 'open',
+    labels: [],
+    html_url: `https://github.com/spirit-of-tap/Tappka/issues/${number}`,
+    created_at: '2026-07-09T10:00:00Z',
+    comments: 0,
+    ...overrides,
+  };
+}
 
 describe('createFeedbackIssue', () => {
   it('returns null without calling GitHub when no token is configured', async () => {
@@ -110,57 +83,100 @@ describe('createFeedbackIssue', () => {
   });
 });
 
-describe('listIssueStatuses', () => {
-  it('returns an empty map without a token', async () => {
+describe('listGitHubIssues', () => {
+  it('reads public issues without a token', async () => {
     delete process.env.GITHUB_ISSUES_TOKEN;
+    fetchMock.mockResolvedValueOnce(jsonResponse({ items: [rawIssue(12)] }));
 
-    await expect(listIssueStatuses()).resolves.toEqual(new Map());
-    expect(fetchMock).not.toHaveBeenCalled();
+    const issues = await listGitHubIssues();
+
+    expect(issues).toHaveLength(1);
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
   });
 
-  it('maps issue numbers to state and labels, skipping pull requests', async () => {
+  it('authenticates the read when a token exists', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ items: [] }));
+
+    await listGitHubIssues();
+
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it('queries only issues, not pull requests', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ items: [] }));
+
+    await listGitHubIssues();
+
+    expect(fetchMock.mock.calls[0][0]).toContain('/search/issues?');
+    expect(decodeURIComponent(fetchMock.mock.calls[0][0])).toContain(
+      'repo:spirit-of-tap/Tappka type:issue',
+    );
+  });
+
+  it('normalizes the search result', async () => {
     fetchMock.mockResolvedValueOnce(
-      jsonResponse([
-        { number: 12, state: 'open', labels: [{ name: 'idea' }, { name: 'portfolio' }] },
-        { number: 13, state: 'closed', labels: [{ name: 'feature' }] },
-        { number: 14, state: 'open', labels: [], pull_request: { url: 'x' } },
-      ]),
+      jsonResponse({
+        total_count: 1,
+        items: [
+          rawIssue(12, {
+            title: 'Přidejte tmavý režim',
+            body: '> Přidejte tmavý režim',
+            labels: [{ name: 'idea' }, { name: 'portfolio' }],
+            comments: 2,
+          }),
+          { number: 14, title: 'missing state' },
+        ],
+      }),
     );
 
-    const result = await listIssueStatuses();
+    const issues = await listGitHubIssues();
 
-    expect(result.get(12)).toEqual({ state: 'open', labels: ['idea', 'portfolio'] });
-    expect(result.get(13)).toEqual({ state: 'closed', labels: ['feature'] });
-    expect(result.has(14)).toBe(false);
+    expect(issues).toEqual([
+      {
+        number: 12,
+        title: 'Přidejte tmavý režim',
+        body: '> Přidejte tmavý režim',
+        state: 'open',
+        labels: ['idea', 'portfolio'],
+        url: 'https://github.com/spirit-of-tap/Tappka/issues/12',
+        createdAt: '2026-07-09T10:00:00Z',
+        comments: 2,
+      },
+    ]);
   });
 
   it('follows pagination until a short page', async () => {
-    const fullPage = Array.from({ length: 100 }, (_, index) => ({
-      number: index + 1,
-      state: 'open',
-      labels: [],
-    }));
+    const fullPage = Array.from({ length: 100 }, (_, index) => rawIssue(index + 1));
     fetchMock
-      .mockResolvedValueOnce(jsonResponse(fullPage))
-      .mockResolvedValueOnce(jsonResponse([{ number: 101, state: 'closed', labels: [] }]));
+      .mockResolvedValueOnce(jsonResponse({ items: fullPage }))
+      .mockResolvedValueOnce(
+        jsonResponse({ items: [rawIssue(101, { state: 'closed' })] }),
+      );
 
-    const result = await listIssueStatuses();
+    const issues = await listGitHubIssues();
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(result.get(101)).toEqual({ state: 'closed', labels: [] });
+    expect(issues).toHaveLength(101);
+    expect(issues.at(-1)?.number).toBe(101);
   });
 
   it('caches the response for a minute', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse([]));
+    fetchMock.mockResolvedValueOnce(jsonResponse({ items: [] }));
 
-    await listIssueStatuses();
+    await listGitHubIssues();
 
     expect(fetchMock.mock.calls[0][1].next).toEqual({ revalidate: 60 });
   });
 
-  it('returns an empty map when GitHub fails', async () => {
+  it('returns an empty list when GitHub fails', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'boom' }, { ok: false, status: 500 }));
 
-    await expect(listIssueStatuses()).resolves.toEqual(new Map());
+    await expect(listGitHubIssues()).resolves.toEqual([]);
+  });
+
+  it('returns an empty list when the request throws', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('network down'));
+
+    await expect(listGitHubIssues()).resolves.toEqual([]);
   });
 });

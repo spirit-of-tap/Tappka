@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUserProfile } from '@/lib/auth-helpers';
@@ -70,6 +71,7 @@ export async function POST(request: NextRequest) {
           .select(AUTHOR_SELECT)
           .single();
         if (linkError) throw linkError;
+        revalidatePath('/zpetna-vazba');
         return NextResponse.json({ data: linked }, { status: 201 });
       } catch (linkError) {
         serverLogger.console.error('POST /api/feedback link error:', linkError);

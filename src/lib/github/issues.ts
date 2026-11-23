@@ -1,22 +1,18 @@
 import { serverLogger } from '@/lib/server-logger';
 
-import type { IssueStatus } from '@/lib/feedback/status';
+import type { GitHubIssue } from '@/lib/feedback/cards';
+import { buildIssueTitle } from '@/lib/feedback/title';
 
 const GITHUB_API_BASE = 'https://api.github.com';
 const GITHUB_REPO = 'spirit-of-tap/Tappka';
 const GITHUB_REQUEST_TIMEOUT_MS = 5_000;
-const ISSUE_STATUS_CACHE_SECONDS = 60;
+const GITHUB_ISSUES_CACHE_SECONDS = 60;
 const ISSUE_LIST_PAGE_SIZE = 100;
-const ISSUE_LIST_MAX_PAGES = 5;
+/** GitHub search exposes at most 1000 results, so 10 pages is the ceiling. */
+const ISSUE_LIST_MAX_PAGES = 10;
+const ISSUE_SEARCH_QUERY = `repo:${GITHUB_REPO} type:issue`;
 const FEEDBACK_ISSUE_LABEL = 'idea';
-const FALLBACK_TITLE = 'Zpětná vazba z Tappky';
 const ISSUE_FOOTER = '_Zasláno přes zpětnou vazbu v Tappce._';
-
-export const ISSUE_TITLE_MAX_LENGTH = 72;
-
-const MARKDOWN_PREFIXES = [/^#{1,6}\s+/, /^>\s?/, /^[-*+]\s+/, /^\d+[.)]\s+/];
-const MARKDOWN_INLINE = /[*_`~]/g;
-const WHITESPACE = /\s+/g;
 
 export interface CreatedIssue {
   number: number;
@@ -25,45 +21,23 @@ export interface CreatedIssue {
 
 interface GitHubIssueResponse {
   number?: unknown;
+  title?: unknown;
+  body?: unknown;
   state?: unknown;
   labels?: unknown;
-  pull_request?: unknown;
   html_url?: unknown;
+  created_at?: unknown;
+  comments?: unknown;
+  pull_request?: unknown;
 }
 
-function githubHeaders(token: string): Record<string, string> {
-  return {
-    Authorization: `Bearer ${token}`,
+function githubHeaders(token?: string): Record<string, string> {
+  const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
   };
-}
-
-/**
- * Issue title from the first non-empty line: markdown markers stripped,
- * whitespace collapsed, cut at a word boundary.
- */
-export function buildIssueTitle(body: string): string {
-  const firstLine = body
-    .split('\n')
-    .map((line) => line.trim())
-    .find((line) => line.length > 0);
-  if (!firstLine) return FALLBACK_TITLE;
-
-  let title = firstLine;
-  for (const prefix of MARKDOWN_PREFIXES) {
-    title = title.replace(prefix, '');
-  }
-  title = title.replace(MARKDOWN_INLINE, '').replace(WHITESPACE, ' ').trim();
-  if (!title) return FALLBACK_TITLE;
-
-  const characters = [...title];
-  if (characters.length <= ISSUE_TITLE_MAX_LENGTH) return title;
-
-  const clipped = characters.slice(0, ISSUE_TITLE_MAX_LENGTH - 1).join('');
-  const lastSpace = clipped.lastIndexOf(' ');
-  const shortened = lastSpace > 0 ? clipped.slice(0, lastSpace) : clipped;
-  return `${shortened.trimEnd()}…`;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
 }
 
 function buildIssueBody(body: string): string {
@@ -84,6 +58,25 @@ function readLabels(value: unknown): string[] {
     }
     return [];
   });
+}
+
+function mapIssue(raw: GitHubIssueResponse): GitHubIssue | null {
+  if (raw.pull_request) return null;
+  if (typeof raw.number !== 'number') return null;
+  if (typeof raw.title !== 'string') return null;
+  if (raw.state !== 'open' && raw.state !== 'closed') return null;
+  if (typeof raw.html_url !== 'string' || typeof raw.created_at !== 'string') return null;
+
+  return {
+    number: raw.number,
+    title: raw.title,
+    body: typeof raw.body === 'string' ? raw.body : '',
+    state: raw.state,
+    labels: readLabels(raw.labels),
+    url: raw.html_url,
+    createdAt: raw.created_at,
+    comments: typeof raw.comments === 'number' ? raw.comments : 0,
+  };
 }
 
 /**
@@ -132,24 +125,26 @@ export async function createFeedbackIssue(body: string): Promise<CreatedIssue | 
 }
 
 /**
- * One bulk read for the whole board. Cached for a minute, so a burst of page
- * loads costs a single GitHub call. Missing token or API failure yields an empty
- * map: cards then show no progress badge but keep their stored issue links.
+ * Mirrors the whole repository: GitHub's search endpoint filters out the ~96%
+ * of this repo's core issue list that are pull requests, so all 61 issues fit
+ * in one page. Cached for a minute. The repo is public, so reads work without
+ * a token (10 searches/min); a token lifts that to 30/min. A missing or failing
+ * API yields an empty list; the board then falls back to notes only.
  */
-export async function listIssueStatuses(): Promise<Map<number, IssueStatus>> {
-  const statuses = new Map<number, IssueStatus>();
+export async function listGitHubIssues(): Promise<GitHubIssue[]> {
+  const issues: GitHubIssue[] = [];
   const token = process.env.GITHUB_ISSUES_TOKEN;
-  if (!token) return statuses;
 
   try {
     for (let page = 1; page <= ISSUE_LIST_MAX_PAGES; page += 1) {
       const url =
-        `${GITHUB_API_BASE}/repos/${GITHUB_REPO}/issues` +
-        `?state=all&per_page=${ISSUE_LIST_PAGE_SIZE}&sort=updated&direction=desc&page=${page}`;
+        `${GITHUB_API_BASE}/search/issues` +
+        `?q=${encodeURIComponent(ISSUE_SEARCH_QUERY)}` +
+        `&sort=created&order=desc&per_page=${ISSUE_LIST_PAGE_SIZE}&page=${page}`;
       const response = await fetch(url, {
         headers: githubHeaders(token),
         cache: 'force-cache',
-        next: { revalidate: ISSUE_STATUS_CACHE_SECONDS },
+        next: { revalidate: GITHUB_ISSUES_CACHE_SECONDS },
         signal: AbortSignal.timeout(GITHUB_REQUEST_TIMEOUT_MS),
       });
 
@@ -158,21 +153,19 @@ export async function listIssueStatuses(): Promise<Map<number, IssueStatus>> {
         break;
       }
 
-      const issues = (await response.json()) as unknown;
-      if (!Array.isArray(issues)) break;
+      const payload = (await response.json()) as { items?: unknown };
+      if (!Array.isArray(payload.items)) break;
 
-      for (const issue of issues as GitHubIssueResponse[]) {
-        if (issue.pull_request) continue;
-        if (typeof issue.number !== 'number') continue;
-        if (issue.state !== 'open' && issue.state !== 'closed') continue;
-        statuses.set(issue.number, { state: issue.state, labels: readLabels(issue.labels) });
+      for (const raw of payload.items as GitHubIssueResponse[]) {
+        const issue = mapIssue(raw);
+        if (issue) issues.push(issue);
       }
 
-      if (issues.length < ISSUE_LIST_PAGE_SIZE) break;
+      if (payload.items.length < ISSUE_LIST_PAGE_SIZE) break;
     }
   } catch (error) {
     serverLogger.console.error('github.issue.list error', { error: String(error) });
   }
 
-  return statuses;
+  return issues;
 }
