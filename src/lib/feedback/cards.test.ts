@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildFeedbackCards, cardFromNote, type GitHubIssue } from './cards';
+import {
+  buildFeedbackCards,
+  cardFromNote,
+  countRecentlyShipped,
+  type FeedbackCard,
+  type GitHubIssue,
+} from './cards';
 import type { FeedbackWithAuthor } from './types';
+
+const ME = { profileId: 'p1' };
+const SOMEONE = { profileId: 'p2' };
 
 function note(overrides: Partial<FeedbackWithAuthor> = {}): FeedbackWithAuthor {
   return {
     id: 'n1',
     author_profile_id: 'p1',
-    body: 'Přidejte tmavý režim',
+    body: 'Přidejte tmavý režim\n\nVečer to svítí.',
     resolved_at: null,
     created_by_profile_id: 'p1',
     updated_by_profile_id: 'p1',
@@ -24,114 +33,130 @@ function issue(overrides: Partial<GitHubIssue> = {}): GitHubIssue {
   return {
     number: 123,
     title: 'Přidejte tmavý režim',
-    body: '> Přidejte tmavý režim',
+    body: '> Přidejte tmavý režim\n>\n> Večer to svítí.\n\n_Zasláno přes zpětnou vazbu v Tappce._',
     state: 'open',
-    labels: ['idea'],
+    stateReason: null,
+    labels: [],
     url: 'https://github.com/spirit-of-tap/Tappka/issues/123',
     createdAt: '2026-07-09T10:00:00.000Z',
+    closedAt: null,
     comments: 0,
     ...overrides,
   };
 }
 
 describe('buildFeedbackCards', () => {
-  it('renders every GitHub issue, even without a linked note', () => {
-    const { active } = buildFeedbackCards([issue()], []);
+  it('mirrors a team issue with clean text and no attribution', () => {
+    const [card] = buildFeedbackCards([issue({ labels: ['planned'] })], [], ME);
 
-    expect(active).toHaveLength(1);
-    expect(active[0]).toMatchObject({
+    expect(card).toMatchObject({
       id: 'issue:123',
+      issueNumber: 123,
       noteId: null,
       title: 'Přidejte tmavý režim',
-      body: '> Přidejte tmavý režim',
-      progress: 'idea',
-      issueUrl: 'https://github.com/spirit-of-tap/Tappka/issues/123',
-      comments: 0,
+      body: 'Večer to svítí.',
+      stage: 'planned',
+      isCommunity: false,
+      isMine: false,
       author: null,
     });
   });
 
-  it('attributes an issue to the note author', () => {
+  it('marks issues from the form as community and as mine for the author', () => {
     const linked = note({ github_issue_number: 123 });
-    const { active } = buildFeedbackCards([issue()], [linked]);
 
-    expect(active[0].noteId).toBe('n1');
-    expect(active[0].author).toEqual(linked.author);
+    expect(buildFeedbackCards([issue()], [linked], ME)[0]).toMatchObject({
+      noteId: 'n1',
+      isCommunity: true,
+      isMine: true,
+      author: linked.author,
+    });
+    expect(buildFeedbackCards([issue()], [linked], SOMEONE)[0].isMine).toBe(false);
   });
 
-  it('derives progress from the issue state and labels', () => {
-    const { active, done } = buildFeedbackCards(
-      [
-        issue({ number: 1, labels: ['feature'] }),
-        issue({ number: 2, labels: ['bug'] }),
-        issue({ number: 3, state: 'closed', labels: ['bug'] }),
-      ],
+  it('treats the idea label as community even without a note', () => {
+    expect(buildFeedbackCards([issue({ labels: ['idea'] })], [], ME)[0].isCommunity).toBe(true);
+  });
+
+  it('flags bugs and declined issues', () => {
+    const [card] = buildFeedbackCards(
+      [issue({ labels: ['bug'], state: 'closed', stateReason: 'not_planned' })],
       [],
+      ME,
     );
 
-    expect(active.map((card) => [card.id, card.progress])).toEqual([
-      ['issue:1', 'in_progress'],
-      ['issue:2', 'bug'],
+    expect(card).toMatchObject({ isBug: true, stage: 'declined' });
+  });
+
+  it('keeps markdown, including images, in the body', () => {
+    const body = '> Nápad\n> ![Snímek 1](https://x.cz/a.png)';
+
+    expect(buildFeedbackCards([issue({ title: 'Nápad', body })], [], ME)[0].body).toBe(
+      '![Snímek 1](https://x.cz/a.png)',
+    );
+  });
+
+  it('never shows portfolio items', () => {
+    expect(buildFeedbackCards([issue({ labels: ['portfolio'] })], [], ME)).toEqual([]);
+  });
+
+  it('keeps notes whose issue is missing, and legacy notes, as their own cards', () => {
+    const cards = buildFeedbackCards(
+      [],
+      [note({ id: 'a', github_issue_number: 5 }), note({ id: 'b', resolved_at: '2026-07-10T00:00:00Z' })],
+      ME,
+    );
+
+    expect(cards.map((card) => [card.id, card.stage, card.issueNumber])).toEqual([
+      ['note:a', 'idea', 5],
+      ['note:b', 'done', null],
     ]);
-    expect(done.map((card) => [card.id, card.progress])).toEqual([['issue:3', 'done']]);
   });
 
-  it('adds notes that have no issue at all', () => {
-    const legacy = note({ id: 'legacy', body: 'Starý nápad' });
-    const { active } = buildFeedbackCards([], [legacy]);
-
-    expect(active).toHaveLength(1);
-    expect(active[0]).toMatchObject({
-      id: 'note:legacy',
-      noteId: 'legacy',
-      title: 'Starý nápad',
-      progress: 'unlinked',
-      issueUrl: null,
-    });
-  });
-
-  it('keeps a linked note visible when the issue list is unavailable', () => {
-    const linked = note({
-      github_issue_number: 123,
-      github_issue_url: 'https://github.com/spirit-of-tap/Tappka/issues/123',
-    });
-    const { active } = buildFeedbackCards([], [linked]);
-
-    expect(active).toHaveLength(1);
-    expect(active[0]).toMatchObject({ id: 'note:n1', noteId: 'n1', progress: 'idea' });
-  });
-
-  it('sorts each group newest first', () => {
-    const { active, done } = buildFeedbackCards(
-      [
-        issue({ number: 1, createdAt: '2026-01-01T00:00:00Z' }),
-        issue({ number: 2, createdAt: '2026-03-01T00:00:00Z' }),
-        issue({ number: 3, state: 'closed', createdAt: '2026-02-01T00:00:00Z' }),
-      ],
+  it('sorts newest first', () => {
+    const cards = buildFeedbackCards(
+      [issue({ number: 1, createdAt: '2026-01-01T00:00:00Z' }), issue({ number: 2, createdAt: '2026-02-01T00:00:00Z' })],
       [],
+      ME,
     );
 
-    expect(active.map((card) => card.id)).toEqual(['issue:2', 'issue:1']);
-    expect(done.map((card) => card.id)).toEqual(['issue:3']);
+    expect(cards.map((card) => card.issueNumber)).toEqual([2, 1]);
   });
 });
 
 describe('cardFromNote', () => {
-  it('shows a freshly posted linked note as an idea', () => {
-    const card = cardFromNote(note({ github_issue_number: 5 }));
-
-    expect(card).toMatchObject({ id: 'note:n1', progress: 'idea', noteId: 'n1' });
+  it('builds the title from the first line and strips it from the text', () => {
+    expect(cardFromNote(note(), ME)).toMatchObject({
+      title: 'Přidejte tmavý režim',
+      body: 'Večer to svítí.',
+      isMine: true,
+      isBug: false,
+    });
   });
 
-  it('shows a resolved legacy note as done', () => {
-    const card = cardFromNote(note({ resolved_at: '2026-01-01T00:00:00Z' }));
-
-    expect(card.progress).toBe('done');
+  it('marks a freshly posted bug report', () => {
+    expect(cardFromNote(note(), ME, 'bug').isBug).toBe(true);
   });
+});
 
-  it('builds a title from the note body', () => {
-    const card = cardFromNote(note({ body: '## Název\n\nDetail' }));
+function card(overrides: Partial<FeedbackCard>): FeedbackCard {
+  return { ...cardFromNote(note(), ME), ...overrides };
+}
 
-    expect(card.title).toBe('Název');
+describe('countRecentlyShipped', () => {
+  it('counts community ideas finished in the last 30 days', () => {
+    const now = new Date('2026-11-23T00:00:00Z');
+    const count = countRecentlyShipped(
+      [
+        card({ id: 'recent', stage: 'done', closedAt: '2026-11-20T00:00:00Z' }),
+        card({ id: 'old', stage: 'done', closedAt: '2026-01-01T00:00:00Z' }),
+        card({ id: 'team', stage: 'done', closedAt: '2026-11-21T00:00:00Z', isCommunity: false }),
+        card({ id: 'declined', stage: 'declined', closedAt: '2026-11-21T00:00:00Z' }),
+        card({ id: 'wip', stage: 'in_progress' }),
+      ],
+      now,
+    );
+
+    expect(count).toBe(1);
   });
 });

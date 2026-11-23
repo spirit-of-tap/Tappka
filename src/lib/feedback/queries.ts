@@ -8,8 +8,8 @@ const FEEDBACK_SELECT = `
 `;
 
 /**
- * All notes, newest first. The board splits them into active/done using the
- * live GitHub status, so the split cannot happen in SQL.
+ * All notes, newest first. The board derives each stage from the live GitHub
+ * status, so filtering cannot happen in SQL.
  */
 export async function listFeedback(
   supabase: SupabaseClient<Database>,

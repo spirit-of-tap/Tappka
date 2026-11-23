@@ -1,6 +1,8 @@
 import { serverLogger } from '@/lib/server-logger';
 
 import type { GitHubIssue } from '@/lib/feedback/cards';
+import { FEEDBACK_ISSUE_FOOTER } from '@/lib/feedback/content';
+import { FEEDBACK_KIND_LABELS, type FeedbackKind, type IssueStateReason } from '@/lib/feedback/status';
 import { buildIssueTitle } from '@/lib/feedback/title';
 
 const GITHUB_API_BASE = 'https://api.github.com';
@@ -10,9 +12,10 @@ const GITHUB_ISSUES_CACHE_SECONDS = 60;
 const ISSUE_LIST_PAGE_SIZE = 100;
 /** GitHub search exposes at most 1000 results, so 10 pages is the ceiling. */
 const ISSUE_LIST_MAX_PAGES = 10;
-const ISSUE_SEARCH_QUERY = `repo:${GITHUB_REPO} type:issue`;
-const FEEDBACK_ISSUE_LABEL = 'idea';
-const ISSUE_FOOTER = '_Zasláno přes zpětnou vazbu v Tappce._';
+const ISSUE_SEARCH_QUERY = `repo:${GITHUB_REPO} type:issue -label:portfolio`;
+const ISSUE_COMMENTS_PAGE_SIZE = 100;
+/** Who counts as "the team" when a comment is shown on the board. */
+const TEAM_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 
 export interface CreatedIssue {
   number: number;
@@ -24,6 +27,8 @@ interface GitHubIssueResponse {
   title?: unknown;
   body?: unknown;
   state?: unknown;
+  state_reason?: unknown;
+  closed_at?: unknown;
   labels?: unknown;
   html_url?: unknown;
   created_at?: unknown;
@@ -45,7 +50,7 @@ function buildIssueBody(body: string): string {
     .split('\n')
     .map((line) => (line.trim().length > 0 ? `> ${line}` : '>'))
     .join('\n');
-  return `${quoted}\n\n${ISSUE_FOOTER}`;
+  return `${quoted}\n\n${FEEDBACK_ISSUE_FOOTER}`;
 }
 
 function readLabels(value: unknown): string[] {
@@ -76,14 +81,21 @@ function mapIssue(raw: GitHubIssueResponse): GitHubIssue | null {
     url: raw.html_url,
     createdAt: raw.created_at,
     comments: typeof raw.comments === 'number' ? raw.comments : 0,
+    stateReason: readStateReason(raw.state_reason),
+    closedAt: typeof raw.closed_at === 'string' ? raw.closed_at : null,
   };
 }
+
+function readStateReason(value: unknown): IssueStateReason {
+  return value === 'completed' || value === 'not_planned' || value === 'reopened' ? value : null;
+}
+
 
 /**
  * Creates the GitHub issue for a feedback note. Never throws: the note is
  * already stored, so a GitHub outage only means it gets no issue link.
  */
-export async function createFeedbackIssue(body: string): Promise<CreatedIssue | null> {
+export async function createFeedbackIssue(body: string, kind: FeedbackKind = 'idea'): Promise<CreatedIssue | null> {
   const token = process.env.GITHUB_ISSUES_TOKEN;
   if (!token) {
     serverLogger.console.warn('github.issue.create skipped: GITHUB_ISSUES_TOKEN is not set');
@@ -100,7 +112,7 @@ export async function createFeedbackIssue(body: string): Promise<CreatedIssue | 
       body: JSON.stringify({
         title: buildIssueTitle(body),
         body: buildIssueBody(body),
-        labels: [FEEDBACK_ISSUE_LABEL],
+        labels: [FEEDBACK_KIND_LABELS[kind]],
       }),
       cache: 'no-store',
       signal: AbortSignal.timeout(GITHUB_REQUEST_TIMEOUT_MS),
@@ -168,4 +180,72 @@ export async function listGitHubIssues(): Promise<GitHubIssue[]> {
   }
 
   return issues;
+}
+
+export interface GitHubIssueComment {
+  id: number;
+  body: string;
+  author: string;
+  avatarUrl: string | null;
+  isTeam: boolean;
+  createdAt: string;
+  url: string;
+}
+
+interface GitHubCommentResponse {
+  id?: unknown;
+  body?: unknown;
+  user?: unknown;
+  author_association?: unknown;
+  created_at?: unknown;
+  html_url?: unknown;
+}
+
+function mapComment(raw: GitHubCommentResponse): GitHubIssueComment | null {
+  if (typeof raw.id !== 'number' || typeof raw.created_at !== 'string') return null;
+  const user = raw.user && typeof raw.user === 'object' ? (raw.user as Record<string, unknown>) : {};
+  const login = typeof user.login === 'string' ? user.login : 'GitHub';
+  return {
+    id: raw.id,
+    body: typeof raw.body === 'string' ? raw.body : '',
+    author: login,
+    avatarUrl: typeof user.avatar_url === 'string' ? user.avatar_url : null,
+    isTeam:
+      typeof raw.author_association === 'string' && TEAM_ASSOCIATIONS.has(raw.author_association),
+    createdAt: raw.created_at,
+    url: typeof raw.html_url === 'string' ? raw.html_url : '',
+  };
+}
+
+/**
+ * The discussion on one issue, oldest first. Loaded only when someone opens
+ * the detail, cached like the issue list. Failures yield `null` so the UI can
+ * tell "no comments" from "GitHub unavailable".
+ */
+export async function listGitHubIssueComments(issueNumber: number): Promise<GitHubIssueComment[] | null> {
+  const token = process.env.GITHUB_ISSUES_TOKEN;
+  try {
+    const response = await fetch(
+      `${GITHUB_API_BASE}/repos/${GITHUB_REPO}/issues/${issueNumber}/comments?per_page=${ISSUE_COMMENTS_PAGE_SIZE}`,
+      {
+        headers: githubHeaders(token),
+        cache: 'force-cache',
+        next: { revalidate: GITHUB_ISSUES_CACHE_SECONDS },
+        signal: AbortSignal.timeout(GITHUB_REQUEST_TIMEOUT_MS),
+      },
+    );
+    if (!response.ok) {
+      serverLogger.console.error('github.issue.comments failed', { status: response.status, issueNumber });
+      return null;
+    }
+    const payload = (await response.json()) as unknown;
+    if (!Array.isArray(payload)) return null;
+    return payload.flatMap((raw: GitHubCommentResponse) => {
+      const comment = mapComment(raw);
+      return comment ? [comment] : [];
+    });
+  } catch (error) {
+    serverLogger.console.error('github.issue.comments error', { error: String(error), issueNumber });
+    return null;
+  }
 }

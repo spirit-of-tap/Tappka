@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createFeedbackIssue, listGitHubIssues } from './issues';
+import { createFeedbackIssue, listGitHubIssueComments, listGitHubIssues } from './issues';
 
 const TOKEN = 'test-token';
 const API = 'https://api.github.com/repos/spirit-of-tap/Tappka/issues';
@@ -70,6 +70,14 @@ describe('createFeedbackIssue', () => {
     expect(payload.body).toContain('Tappce');
   });
 
+  it('labels a bug report as bug', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ number: 124, html_url: 'https://github.com/x/y/issues/124' }));
+
+    await createFeedbackIssue('Nefunguje export', 'bug');
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).labels).toEqual(['bug']);
+  });
+
   it('returns null on a non-2xx response', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'nope' }, { ok: false, status: 422 }));
 
@@ -102,15 +110,15 @@ describe('listGitHubIssues', () => {
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${TOKEN}`);
   });
 
-  it('queries only issues, not pull requests', async () => {
+  it('queries only non-portfolio issues, not pull requests', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ items: [] }));
 
     await listGitHubIssues();
 
     expect(fetchMock.mock.calls[0][0]).toContain('/search/issues?');
-    expect(decodeURIComponent(fetchMock.mock.calls[0][0])).toContain(
-      'repo:spirit-of-tap/Tappka type:issue',
-    );
+    const query = decodeURIComponent(fetchMock.mock.calls[0][0]);
+    expect(query).toContain('repo:spirit-of-tap/Tappka type:issue');
+    expect(query).toContain('-label:portfolio');
   });
 
   it('normalizes the search result', async () => {
@@ -121,8 +129,9 @@ describe('listGitHubIssues', () => {
           rawIssue(12, {
             title: 'Přidejte tmavý režim',
             body: '> Přidejte tmavý režim',
-            labels: [{ name: 'idea' }, { name: 'portfolio' }],
+            labels: [{ name: 'idea' }],
             comments: 2,
+            state_reason: null,
           }),
           { number: 14, title: 'missing state' },
         ],
@@ -137,12 +146,26 @@ describe('listGitHubIssues', () => {
         title: 'Přidejte tmavý režim',
         body: '> Přidejte tmavý režim',
         state: 'open',
-        labels: ['idea', 'portfolio'],
+        labels: ['idea'],
         url: 'https://github.com/spirit-of-tap/Tappka/issues/12',
         createdAt: '2026-07-09T10:00:00Z',
         comments: 2,
+        stateReason: null,
+        closedAt: null,
       },
     ]);
+  });
+
+  it('keeps the close reason so declined ideas are not shown as done', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        items: [rawIssue(3, { state: 'closed', state_reason: 'not_planned', closed_at: '2026-08-01T00:00:00Z' })],
+      }),
+    );
+
+    const [issue] = await listGitHubIssues();
+
+    expect(issue).toMatchObject({ state: 'closed', stateReason: 'not_planned', closedAt: '2026-08-01T00:00:00Z' });
   });
 
   it('follows pagination until a short page', async () => {
@@ -178,5 +201,60 @@ describe('listGitHubIssues', () => {
     fetchMock.mockRejectedValueOnce(new Error('network down'));
 
     await expect(listGitHubIssues()).resolves.toEqual([]);
+  });
+});
+
+describe('listGitHubIssueComments', () => {
+  it('normalizes comments and marks the team by author association', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse([
+        {
+          id: 1,
+          body: 'Díky, dáváme do plánu.',
+          user: { login: 'kulo', avatar_url: 'https://avatars.githubusercontent.com/u/1' },
+          author_association: 'MEMBER',
+          created_at: '2026-08-01T10:00:00Z',
+          html_url: 'https://github.com/spirit-of-tap/Tappka/issues/5#issuecomment-1',
+        },
+        { id: 2, body: '+1', user: { login: 'someone' }, author_association: 'NONE', created_at: '2026-08-02T10:00:00Z' },
+        { body: 'malformed' },
+      ]),
+    );
+
+    const comments = await listGitHubIssueComments(5);
+
+    expect(fetchMock.mock.calls[0][0]).toContain('/repos/spirit-of-tap/Tappka/issues/5/comments');
+    expect(comments).toEqual([
+      {
+        id: 1,
+        body: 'Díky, dáváme do plánu.',
+        author: 'kulo',
+        avatarUrl: 'https://avatars.githubusercontent.com/u/1',
+        isTeam: true,
+        createdAt: '2026-08-01T10:00:00Z',
+        url: 'https://github.com/spirit-of-tap/Tappka/issues/5#issuecomment-1',
+      },
+      {
+        id: 2,
+        body: '+1',
+        author: 'someone',
+        avatarUrl: null,
+        isTeam: false,
+        createdAt: '2026-08-02T10:00:00Z',
+        url: '',
+      },
+    ]);
+  });
+
+  it('returns null when GitHub fails, so the UI can tell it from no comments', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'boom' }, { ok: false, status: 502 }));
+
+    await expect(listGitHubIssueComments(5)).resolves.toBeNull();
+  });
+
+  it('returns null when the request throws', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('network down'));
+
+    await expect(listGitHubIssueComments(5)).resolves.toBeNull();
   });
 });

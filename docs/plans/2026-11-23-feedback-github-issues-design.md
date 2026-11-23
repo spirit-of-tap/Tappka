@@ -5,10 +5,10 @@ Status: implemented (issue creation needs `GITHUB_ISSUES_TOKEN`; the board reads
 
 ## Goal
 
-`/zpetna-vazba` is a friendly, read-only mirror of the repository's GitHub
-issues, plus a one-field form that turns a new note into an issue. GitHub is the
-source of truth for every status; the app never closes, resolves, or relabels an
-issue.
+`/zpetna-vazba` is a friendly, read-only mirror of the repository's non-portfolio
+GitHub issues, plus a one-field form that turns a new note into an issue. GitHub
+is the source of truth for every status; the app never closes, resolves, or
+relabels an issue.
 
 Decisions taken while designing:
 
@@ -97,10 +97,11 @@ when the board was internal and must not be published retroactively.
 
 `listGitHubIssues(): Promise<GitHubIssue[]>`:
 
-- `GET /search/issues?q=repo:spirit-of-tap/Tappka type:issue&sort=created&order=desc&per_page=100`.
-  The normal `/repos/.../issues` endpoint mixes in pull requests — 96 of the
-  first 100 entries in this repo are PRs — so search is the only cheap way to get
-  issues alone.
+- `GET /search/issues?q=repo:spirit-of-tap/Tappka type:issue -label:portfolio&sort=created&order=desc&per_page=100`.
+  Portfolio items have their own roadmap and never appear here. The normal
+  `/repos/.../issues` endpoint mixes in pull requests — 96 of the first 100
+  entries in this repo are PRs — so search is the only cheap way to get issues
+  alone.
 - Follows pagination up to 10 pages (GitHub's 1000-result search ceiling).
 - `cache: 'force-cache'`, `next: { revalidate: 60 }`.
 - Works **without** a token (public repo, 10 searches/min); a token raises the
@@ -110,35 +111,81 @@ when the board was internal and must not be published retroactively.
 - Normalizes to `{ number, title, body, state, labels, url, createdAt, comments }`
   and defensively drops any `pull_request` entries and malformed rows.
 
-## UI
+## UI (redesign, 2026-11-23)
 
-`buildFeedbackCards(issues, notes)` (pure, unit-tested) produces one card per
-issue, attaching the note author when `github_issue_number` matches, and a card
-per note whose issue is missing from the list.
+The three-column kanban was replaced: it hid what matters (is anyone listening,
+is my idea moving) and wasted space. Goal of the page: people feel they shape
+Tappka, and see that the team builds what the community asks for.
 
-Status is derived, no new labels:
+Kept deliberately minimal ("less is more"): one `medium` column, no side panel.
 
-| Condition | Badge |
+```
+Zpětná vazba                                              GitHub ↗
+┌────────────────────────────────────────────── [Odeslat] ┐  ← one line;
+│ Co by Tappce pomohlo?                                    │    details, image
+└──────────────────────────────────────────────────────────┘    button and the
+ Otevřené 12 │ Hotovo 9 │ Moje 2       Za 30 dní hotovo 2 nápady od vás
+ ─────────────────────────────────────────────────────────────
+ [💡]  Export rezervací do kalendáře
+       Pracujeme na tom   Od tebe   💬 3
+ [🐞]  Kalendář duplikuje události
+```
+
+- **Composer** is a single input; details, a Nápad/Chyba toggle (→ GitHub
+  label `idea` or `bug`), image upload and the "public on GitHub, without your
+  name" note appear once something is typed.
+- **Tabs**: Otevřené (open, newest first), Hotovo (closed incl. Nebude, newest
+  close first), Moje. After posting, the view switches to Moje.
+- **Row**: kind icon (lightbulb / bug), title, and a meta line only when there
+  is something to say: the stage as a coloured word (beyond Nápad), "Od tebe",
+  comments. The 4-step track appears only in the detail, with labels. No preview text, thumbnails or
+  dates in the list.
+- **Detail** (responsive dialog/drawer): title, author or origin + date, the
+  4-step stage track, the issue body and GitHub discussion rendered as
+  markdown (team comments highlighted "Tým Tappky"), GitHub link, delete for
+  the author or an admin (note only; the issue stays).
+
+### Stages (GitHub is the source of truth)
+
+| Condition | Stage |
 | --- | --- |
-| issue closed | `Hotovo` |
-| open + `feature` | `V přípravě` |
-| open + `bug` | `Chyba` |
-| open (incl. `idea`, `portfolio`) | `Nápad` |
-| note with no issue, unresolved | `Bez issue` |
-| note with no issue, `resolved_at` set | `Hotovo` |
+| closed, `state_reason = not_planned` | `Nebude` (off the track) |
+| closed otherwise | `Hotovo` |
+| open + `in-progress` or legacy `feature` | `Pracujeme na tom` |
+| open + `planned` | `Plánujeme` |
+| open otherwise | `Nápad` |
+| legacy note, `resolved_at` set / unset | `Hotovo` / `Nápad` |
 
-Card content: issue title, note text when known (otherwise the issue body,
-clamped to 3 lines), status badge, author + role when linked, date, comment
-count, "Otevřít na GitHubu". No resolve/archive buttons; `PATCH /api/feedback/[id]`
-was deleted. `DELETE` stays: deleting a note removes its card, while an
-issue-backed card stays and only loses attribution (the GitHub issue is not
-deleted).
+`bug` is a chip, not a stage. **The team needs `planned` and `in-progress`
+labels on GitHub** for the middle steps to show.
 
-Tabs: **Aktivní** (open issues + unresolved legacy notes) and **Hotovo** (closed
-issues + resolved legacy notes), newest first.
+"Od komunity" = issue linked to a note, or labelled `idea`.
 
-The form gains one line: "Poznámka se zveřejní jako issue na veřejném GitHubu.
-Jméno u ní uvedené nebude."
+### No voting
+
+Voting was built and removed: it added noise without helping triage. People
+instead say whether they post an idea or a bug. (`feedback_votes` was created
+and dropped in two migrations on the same day.)
+
+### Images
+
+`POST /api/feedback/images` (multipart, PNG/JPEG/WebP/GIF, ≤ 5 MB, ≤ 4 per idea)
+uploads to the existing public `images` bucket at
+`feedback/{profileId}/{ts}-{uuid}.{ext}`. `POST /api/feedback` takes
+`{ title, details, kind, imageKeys }`, accepts only keys under the caller's own
+prefix, and stores `title\n\ndetails\n\n![Snímek n](publicUrl)` as the note
+body; the issue quotes the same body, so GitHub renders the screenshots.
+Images are public by design (public repo); the composer says so.
+
+### Rendering GitHub text
+
+Issue and comment bodies are GitHub-flavoured markdown and render as such via
+`react-markdown` + `remark-gfm` (`feedback-markdown.tsx`, styled with app
+tokens). `skipHtml` drops raw HTML and the default `urlTransform` blocks unsafe
+URLs, so the public repo cannot inject markup. Before rendering,
+`normalizeFeedbackMarkdown` (pure, tested) drops HTML comments and our footer,
+turns GitHub `<img>` tags into markdown images, unquotes our own issues and
+removes a first line that repeats the title.
 
 ## Security / privacy
 
@@ -159,20 +206,22 @@ Jméno u ní uvedené nebude."
 ## Tests
 
 - `src/lib/feedback/title.test.ts` — markdown stripping, 72-char cut.
-- `src/lib/feedback/status.test.ts` — every badge branch.
+- `src/lib/feedback/status.test.ts` — every stage branch incl. not_planned.
 - `src/lib/feedback/cards.test.ts` — mirroring, attribution, legacy notes,
   fallback when the issue list is empty, sorting.
 - `src/lib/github/issues.test.ts` — create success/422/timeout/no token; search
   query, auth optional, normalization, pagination, caching, failures.
-- `feedback-card.test.tsx` — title/body, badges, author, comments, link,
-  admin-only delete, issue-only card has no delete.
-- `feedback-board.test.tsx` — tabs, optimistic new card, delete keeps issue card.
-- `new-feedback-form.test.tsx` — public-visibility copy.
+- `src/lib/feedback/content.test.ts` — markdown normalization, round trip.
+- `src/lib/feedback/limits.test.ts` — own-image-key check, allowed types.
+- `src/lib/feedback/format.test.ts` — Czech relative dates.
+- `feedback-board.test.tsx` — tabs and order, kind icon, stage word, Moje,
+  shipped line, markdown in detail, composer expand + kind + payload,
+  discussion, delete rules.
 - `tests/integration/feedback.int.test.ts` — new columns + partial unique index.
 
 ## Out of scope
 
 - Two-way sync (closing from the app, archiving on GitHub close).
-- Mirroring GitHub comments into cards (only the count is shown).
+- Commenting from Tappka (the discussion is read-only; reply on GitHub).
 - Backfilling old notes into issues.
-- A "my ideas only" filter.
+- Notifications when one's idea changes stage.

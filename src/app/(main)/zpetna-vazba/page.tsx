@@ -1,11 +1,17 @@
 import { redirect } from 'next/navigation';
+import { ExternalLink, MessageSquarePlus } from 'lucide-react';
+
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUserProfile } from '@/lib/auth-helpers';
 import { listFeedback } from '@/lib/feedback/queries';
 import { listGitHubIssues } from '@/lib/github/issues';
 import { buildFeedbackCards } from '@/lib/feedback/cards';
 import { FeedbackBoard } from '@/components/feedback/feedback-board';
+import { PageHeader } from '@/components/ui/page-header';
 import { PageShell } from '@/components/ui/page-shell';
+import { Button } from '@/components/ui/button';
+
+const GITHUB_ISSUES_URL = 'https://github.com/spirit-of-tap/Tappka/issues';
 
 export default async function ZpetnaVazbaPage() {
   const supabase = await createClient();
@@ -14,22 +20,33 @@ export default async function ZpetnaVazbaPage() {
   if (!user) redirect('/auth/login');
 
   const profile = await getCurrentUserProfile(supabase, { user });
-  const isAdmin = profile?.role === 'admin';
+  const viewerProfileId = profile?.id ?? null;
 
   const [issues, notes] = await Promise.all([listGitHubIssues(), listFeedback(supabase)]);
-  const { active, done } = buildFeedbackCards(issues, notes);
+  const cards = buildFeedbackCards(issues, notes, { profileId: viewerProfileId });
 
   return (
-    <PageShell size="wide">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Zpětná vazba</h1>
-        <p className="text-sm text-muted-foreground">
-          Napiš nám, co máš na srdci. Poznámka se zveřejní jako issue na GitHubu a tady uvidíš,
-          jak si všechny nápady vedou.
-        </p>
-      </div>
+    <PageShell size="medium">
+      <PageHeader
+        title="Zpětná vazba"
+        description="Napiš, co ti v Tappce chybí nebo nefunguje, a sleduj, jak se to řeší"
+        icon={<MessageSquarePlus className="size-7 text-primary" aria-hidden="true" />}
+        action={
+          <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground">
+            <a href={GITHUB_ISSUES_URL} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-3.5" />
+              GitHub
+            </a>
+          </Button>
+        }
+      />
 
-      <FeedbackBoard initialActive={active} initialDone={done} isAdmin={isAdmin} />
+      <FeedbackBoard
+        initialCards={cards}
+        viewerProfileId={viewerProfileId}
+        isAdmin={profile?.role === 'admin'}
+        nowIso={new Date().toISOString()}
+      />
     </PageShell>
   );
 }
