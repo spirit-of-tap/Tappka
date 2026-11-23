@@ -1,6 +1,6 @@
 // Schema source of truth (drizzle-kit only; NOT imported at runtime — app uses supabase-js).
 // Please look at CONTRIBUTING.md for more information on how to change the schema.
-import { pgTable, foreignKey, pgPolicy, uuid, text, timestamp, index, check } from "drizzle-orm/pg-core"
+import { pgTable, foreignKey, pgPolicy, uniqueIndex, uuid, text, integer, timestamp, index, check } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 import { profiles } from "./profiles"
 
@@ -13,9 +13,12 @@ export const feedback = pgTable("feedback", {
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	createdByProfileId: uuid("created_by_profile_id").notNull(),
 	updatedByProfileId: uuid("updated_by_profile_id").notNull(),
+	githubIssueNumber: integer("github_issue_number"),
+	githubIssueUrl: text("github_issue_url"),
 }, (table) => [
 	index("feedback_active_created_idx").using("btree", table.resolvedAt.asc().nullsLast().op("timestamptz_ops"), table.createdAt.desc().nullsFirst().op("timestamptz_ops")),
 	index("feedback_author_idx").using("btree", table.authorProfileId.asc().nullsLast().op("uuid_ops")),
+	uniqueIndex("feedback_github_issue_number_idx").using("btree", table.githubIssueNumber.asc().nullsLast().op("int4_ops")).where(sql`${table.githubIssueNumber} IS NOT NULL`),
 	foreignKey({
 			columns: [table.authorProfileId],
 			foreignColumns: [profiles.id],

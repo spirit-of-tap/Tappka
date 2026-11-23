@@ -1115,6 +1115,8 @@ export type Database = {
           body: string
           created_at: string
           created_by_profile_id: string
+          github_issue_number: number | null
+          github_issue_url: string | null
           id: string
           resolved_at: string | null
           updated_at: string
@@ -1125,6 +1127,8 @@ export type Database = {
           body: string
           created_at?: string
           created_by_profile_id: string
+          github_issue_number?: number | null
+          github_issue_url?: string | null
           id?: string
           resolved_at?: string | null
           updated_at?: string
@@ -1135,6 +1139,8 @@ export type Database = {
           body?: string
           created_at?: string
           created_by_profile_id?: string
+          github_issue_number?: number | null
+          github_issue_url?: string | null
           id?: string
           resolved_at?: string | null
           updated_at?: string
