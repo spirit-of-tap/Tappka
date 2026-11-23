@@ -1,7 +1,7 @@
 # GitHub labels — taxonomy cleanup
 
 Date: 2026-11-23
-Status: agreed design, not yet applied
+Status: applied to GitHub on 2026-11-23
 
 ## Why
 
@@ -110,7 +110,19 @@ milestones.
 3. Delete the retired labels — GitHub removes them from issues automatically.
 4. Delete the four milestones via `gh api -X DELETE …/milestones/{n}`.
 5. Verify: 13 labels, zero `phase:*`, zero `priority:[SABCDEF]`, zero milestones,
-   every issue has exactly one kind label.
+   every issue not marked `wontfix` has exactly one kind label.
+
+## Result
+
+Applied on 2026-11-23: 13 labels, 0 milestones, no retired labels left on any
+issue. Distribution: `feature` 50, `portfolio` 27, `priority:next` 21,
+`priority:now` 20, `priority:later` 14, `bug` 10, `wontfix` 1.
+
+Intentionally left without a kind label: #41 `Ukončení činnosti` (`wontfix`
+only — it is the out-of-scope item, not agreed work).
+
+Open issues without a priority after migration: #152 and #196 (bugs). They were
+untyped before the cleanup, so no priority could be derived from history.
 
 ## Verification queries
 
@@ -119,7 +131,8 @@ gh label list                                   # 13 labels
 gh issue list --state all --label "phase:01-quick-wins"   # empty
 gh api repos/{owner}/{repo}/milestones          # empty
 gh issue list --state all --json number,labels \
-  | jq '[.[] | select(([.labels[].name] | map(select(.=="bug" or .=="feature" or .=="idea")) | length) != 1)]'
+  | jq '[.[] | select(([.labels[].name] | map(select(.=="bug" or .=="feature" or .=="idea")) | length) != 1) | select([.labels[].name] | index("wontfix") | not)]'
 ```
 
 The final query must return `[]`.
+
