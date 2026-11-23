@@ -1,7 +1,7 @@
 # Feedback → GitHub issues
 
 Date: 2026-11-23
-Status: design agreed, not implemented
+Status: implemented (needs `GITHUB_ISSUES_TOKEN` to create issues)
 
 ## Goal
 
@@ -170,3 +170,36 @@ so nobody is surprised that it is public.
 - Mirroring GitHub comments into the board.
 - Backfilling old notes.
 - Syncing issue edits back into the note text (the note stays the author's words).
+
+## Implementation notes
+
+Files:
+
+- `src/lib/github/issues.ts` — `buildIssueTitle`, `createFeedbackIssue`,
+  `listIssueStatuses`. One `fetch`-based module, no GitHub SDK.
+- `src/lib/feedback/status.ts` — `deriveFeedbackProgress` + label/class maps.
+- `src/lib/feedback/queries.ts` — single `listFeedback`; the active/done split
+  moved to the page because it depends on GitHub.
+- `src/app/(main)/zpetna-vazba/page.tsx` — fetches feedback and statuses in
+  parallel, derives one `Record<id, FeedbackProgress>` for the client board.
+- `src/app/api/feedback/route.ts` — rate guard, insert, issue creation, link.
+- `src/components/feedback/*` — badge + GitHub link on cards, `Hotovo` tab,
+  public-visibility copy on the form.
+- `PATCH /api/feedback/[id]` and the resolve buttons were deleted; `DELETE` stays.
+
+Two details worth remembering:
+
+1. **The link update uses `createAdminClient()`.** The only UPDATE policy on
+   `feedback` is admin-only, and the note is inserted with the author's own
+   client, so a normal update would be rejected by RLS. The service client
+   touches exactly one row (`id = data.id`) and only the two new columns.
+2. **A fresh note is shown as `Nápad` optimistically** (or `Bez issue` when the
+   GitHub call failed) instead of waiting for the next page load.
+
+The schema change is `20261123134922_confused_redwing.sql`: two nullable columns
+and a partial unique index, no drops.
+
+Tests: `src/lib/feedback/status.test.ts` (7), `src/lib/github/issues.test.ts` (17),
+`feedback-note-card.test.tsx` (12), `feedback-board.test.tsx` (5), plus two
+integration cases in `tests/integration/feedback.int.test.ts`.
+
