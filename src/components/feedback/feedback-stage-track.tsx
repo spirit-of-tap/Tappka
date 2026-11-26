@@ -43,12 +43,12 @@ export function FeedbackStageTrack({ stage, variant = 'compact', className }: Fe
               <span
                 className={cn(
                   'h-1.5 rounded-full',
-                  reached ? FEEDBACK_STAGE_DOT_CLASSES[stage] : 'bg-muted',
+                  reached ? cn(FEEDBACK_STAGE_DOT_CLASSES[stage], 'motion-safe:animate-bar-grow') : 'bg-muted',
                 )}
               />
               <span
                 className={cn(
-                  'text-[11px] leading-tight',
+                  'text-xs leading-tight',
                   index === current ? 'font-semibold text-foreground' : 'text-muted-foreground',
                 )}
               >

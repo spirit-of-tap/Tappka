@@ -12,22 +12,23 @@ interface FeedbackItemProps {
   onOpen: (card: FeedbackCard) => void;
 }
 
-/** One quiet row: what it is, the title, and where it stands. Details live in the dialog. */
+/** One card: what it is, the title, and where it stands. Details live in the dialog. */
 export function FeedbackItem({ card, onOpen }: FeedbackItemProps) {
   const KindIcon = card.isBug ? Bug : Lightbulb;
   const showStage = card.stage !== 'idea';
   const showMeta = showStage || card.comments > 0 || card.isMine;
 
   return (
-    <article className="relative flex items-start gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-accent/60 motion-reduce:transition-none">
+    <article className="relative flex items-start gap-3 rounded-2xl border bg-card px-4 py-3.5 transition-[transform,box-shadow,background-color] hover:bg-accent/50 motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-md motion-reduce:transition-none">
       <span
         className={cn(
-          'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md',
-          card.isBug ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground',
+          'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl',
+          // Text on a destructive tint needs the -strong variant (DESIGN.md).
+          card.isBug ? 'bg-destructive/10 text-destructive-strong' : 'bg-primary/10 text-primary',
         )}
         title={card.isBug ? 'Chyba' : 'Nápad'}
       >
-        <KindIcon className="size-3.5" aria-hidden="true" />
+        <KindIcon className="size-4" aria-hidden="true" />
         <span className="sr-only">{card.isBug ? 'Chyba' : 'Nápad'}</span>
       </span>
 
@@ -38,7 +39,7 @@ export function FeedbackItem({ card, onOpen }: FeedbackItemProps) {
             type="button"
             variant="link"
             onClick={() => onOpen(card)}
-            className="h-auto p-0 text-left text-inherit leading-snug font-medium whitespace-normal after:absolute after:inset-0 after:content-[''] hover:no-underline focus-visible:ring-0 focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            className="h-auto p-0 text-left text-inherit leading-snug font-medium whitespace-normal after:absolute after:inset-0 after:content-[''] hover:no-underline focus-visible:ring-0 focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
           >
             {card.title}
           </Button>

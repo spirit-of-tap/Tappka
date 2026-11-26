@@ -59,19 +59,17 @@ function CommentItem({ comment }: { comment: GitHubIssueComment }) {
   return (
     <li
       className={cn(
-        'flex flex-col gap-2 rounded-lg border p-3',
+        'flex flex-col gap-2 rounded-xl border p-3',
         comment.isTeam ? 'border-primary/30 bg-primary/5' : 'bg-card',
       )}
     >
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <Avatar size="sm">
           {comment.avatarUrl && <AvatarImage src={comment.avatarUrl} alt="" />}
-          <AvatarFallback className="text-[9px]">{initials(comment.author)}</AvatarFallback>
+          <AvatarFallback>{initials(comment.author)}</AvatarFallback>
         </Avatar>
         <span className="font-medium text-foreground">{comment.author}</span>
-        {comment.isTeam && (
-          <Badge className="border-transparent bg-primary/10 px-1.5 py-0 text-[10px] text-primary">Tým Tappky</Badge>
-        )}
+        {comment.isTeam && <Badge>Tým Tappky</Badge>}
         <time dateTime={comment.createdAt} suppressHydrationWarning className="text-muted-foreground">
           {formatRelativeCz(comment.createdAt)}
         </time>

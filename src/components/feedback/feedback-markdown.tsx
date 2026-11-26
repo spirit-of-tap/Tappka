@@ -28,10 +28,10 @@ const COMPONENTS: Components = {
     <blockquote className="my-2 border-l-2 pl-3 text-muted-foreground" {...props} />
   ),
   code: ({ node: _node, className, ...props }) => (
-    <code className={cn('rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]', className)} {...props} />
+    <code className={cn('rounded-md bg-muted px-1 py-0.5 font-mono text-[0.85em]', className)} {...props} />
   ),
   pre: ({ node: _node, ...props }) => (
-    <pre className="my-2 overflow-x-auto rounded-md bg-muted p-3 text-xs [&_code]:bg-transparent [&_code]:p-0" {...props} />
+    <pre className="my-2 overflow-x-auto rounded-xl bg-muted p-3 text-xs [&_code]:bg-transparent [&_code]:p-0" {...props} />
   ),
   hr: () => <hr className="my-4 border-border" />,
   table: ({ node: _node, ...props }) => (
@@ -45,7 +45,7 @@ const COMPONENTS: Components = {
     typeof src === 'string' && src ? (
       <a href={src} target="_blank" rel="noopener noreferrer" className="my-2 block">
         {/* eslint-disable-next-line @next/next/no-img-element -- remote GitHub/Storage images */}
-        <img src={src} alt={alt ?? ''} loading="lazy" className="max-h-80 rounded-lg border bg-muted object-contain" />
+        <img src={src} alt={alt ?? ''} loading="lazy" className="max-h-80 rounded-xl border bg-muted object-contain" />
       </a>
     ) : null,
 };

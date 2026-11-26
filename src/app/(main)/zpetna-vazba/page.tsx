@@ -30,7 +30,11 @@ export default async function ZpetnaVazbaPage() {
       <PageHeader
         title="Zpětná vazba"
         description="Napiš, co ti v Tappce chybí nebo nefunguje, a sleduj, jak se to řeší"
-        icon={<MessageSquarePlus className="size-7 text-primary" aria-hidden="true" />}
+        icon={
+          <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <MessageSquarePlus className="size-6" aria-hidden="true" />
+          </span>
+        }
         action={
           <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground">
             <a href={GITHUB_ISSUES_URL} target="_blank" rel="noopener noreferrer">

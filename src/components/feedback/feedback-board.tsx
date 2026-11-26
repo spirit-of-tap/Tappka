@@ -42,6 +42,10 @@ const VIEW_EMPTY: Record<View, string> = {
   mine: 'Zatím jsi nic nenapsal:a.',
 };
 
+/** Stagger for the card rise-in, capped so long boards don't wait. */
+const RISE_STAGGER_MS = 50;
+const RISE_STAGGER_MAX = 10;
+
 function isClosed(card: FeedbackCard): boolean {
   return card.stage === 'done' || card.stage === 'declined';
 }
@@ -123,9 +127,13 @@ export function FeedbackBoard({ initialCards, viewerProfileId, isAdmin, nowIso }
             </EmptyHeader>
           </Empty>
         ) : (
-          <ul className="flex flex-col divide-y" aria-label="Seznam nápadů">
-            {visible.map((card) => (
-              <li key={card.id} className="py-0.5">
+          <ul className="flex flex-col gap-2" aria-label="Seznam nápadů">
+            {visible.map((card, index) => (
+              <li
+                key={card.id}
+                className="motion-safe:animate-rise"
+                style={{ animationDelay: `${Math.min(index, RISE_STAGGER_MAX) * RISE_STAGGER_MS}ms` }}
+              >
                 <FeedbackItem card={card} onOpen={(target) => setOpenId(target.id)} />
               </li>
             ))}

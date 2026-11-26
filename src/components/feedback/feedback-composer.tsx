@@ -165,7 +165,7 @@ export function FeedbackComposer({ onCreated }: FeedbackComposerProps) {
       }}
       onDrop={handleDrop}
       className={cn(
-        'flex flex-col gap-3 rounded-xl border bg-card p-2 pl-4 shadow-xs transition-colors focus-within:border-primary/50 motion-reduce:transition-none',
+        'flex flex-col gap-3 rounded-2xl border bg-card p-2 pl-4 transition-colors focus-within:border-primary/50 motion-safe:animate-rise motion-reduce:transition-none',
         isDragging && 'border-dashed border-primary bg-primary/5',
         isExpanded && 'p-4',
       )}
@@ -213,7 +213,7 @@ export function FeedbackComposer({ onCreated }: FeedbackComposerProps) {
                 <li
                   key={item.id}
                   className={cn(
-                    'relative size-16 overflow-hidden rounded-lg border bg-muted',
+                    'relative size-16 overflow-hidden rounded-xl border bg-muted',
                     item.status === 'failed' && 'border-destructive',
                   )}
                 >
