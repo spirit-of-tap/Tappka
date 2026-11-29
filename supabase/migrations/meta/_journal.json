@@ -1051,6 +1051,13 @@
       "when": 1795458961246,
       "tag": "20261123183601_fair_multiple_man",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1795941009126,
+      "tag": "20261129083009_merge_migration_chains",
+      "breakpoints": true
     }
   ]
 }
