@@ -1,0 +1,6 @@
+-- No-op merge migration: joins the preview chain (…20261123183601_fair_multiple_man)
+-- and the feedback chain (…20261123145308_pink_starhawk) into one linear snapshot
+-- chain. The DDL of both sides is disjoint and already applied by their own
+-- migrations (feedback columns by 20261123134922_confused_redwing, profiles
+-- preferred_name by 20261123183601_fair_multiple_man), so this file carries no
+-- statements — its snapshot records the merged schema state.
