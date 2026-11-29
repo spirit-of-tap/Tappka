@@ -97,7 +97,8 @@ export function GuestJoinButton({
         disabled={pending}
         onClick={onClick}
         className={cn(
-          "flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/15 hover:text-destructive transition-colors cursor-pointer focus-ring",
+          // Text/icon on a destructive tint uses the -strong variant (DESIGN.md).
+          "flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/15 hover:text-destructive-strong motion-safe:transition-colors cursor-pointer focus-ring",
           className,
         )}
       >
@@ -113,7 +114,7 @@ export function GuestJoinButton({
         disabled={pending}
         onClick={onClick}
         className={cn(
-          "flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/15 hover:text-destructive transition-colors cursor-pointer focus-ring",
+          "flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/15 hover:text-destructive-strong motion-safe:transition-colors cursor-pointer focus-ring",
           className,
         )}
       >
