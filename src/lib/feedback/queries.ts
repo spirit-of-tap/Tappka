@@ -7,26 +7,16 @@ const FEEDBACK_SELECT = `
   author:profiles!author_profile_id(id, name, picture, role)
 `;
 
-export async function listActiveFeedback(
+/**
+ * All notes, newest first. The board derives each stage from the live GitHub
+ * status, so filtering cannot happen in SQL.
+ */
+export async function listFeedback(
   supabase: SupabaseClient<Database>,
 ): Promise<FeedbackWithAuthor[]> {
   const { data, error } = await supabase
     .from('feedback')
     .select(FEEDBACK_SELECT)
-    .is('resolved_at', null)
-    .order('created_at', { ascending: false });
-
-  if (error) throw error;
-  return (data ?? []) as unknown as FeedbackWithAuthor[];
-}
-
-export async function listArchivedFeedback(
-  supabase: SupabaseClient<Database>,
-): Promise<FeedbackWithAuthor[]> {
-  const { data, error } = await supabase
-    .from('feedback')
-    .select(FEEDBACK_SELECT)
-    .not('resolved_at', 'is', null)
     .order('created_at', { ascending: false });
 
   if (error) throw error;
