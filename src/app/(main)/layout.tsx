@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { getSessionProfile } from "@/lib/auth/session";
 import { canAccessFeature } from "@/lib/feature-access";
+import { missingContactFields } from "@/lib/profile/contact-validation";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveTimer } from "@/lib/time-tracking/queries";
 import type { TimeEntryWithTag } from "@/lib/time-tracking/types";
@@ -10,6 +11,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
 import { SpotlightProvider } from "@/components/spotlight";
 import { PostHogIdentify } from "@/components/posthog/posthog-identify";
+import { ContactReminderDialog } from "@/components/profile/contact-reminder-dialog";
 import { LongTimerAlert } from "@/components/time-tracking/long-timer-alert";
 import { TimerProvider } from "@/components/time-tracking/timer-provider";
 import { TimerSheets } from "@/components/time-tracking/timer-sheets";
@@ -50,6 +52,12 @@ export default async function DashboardLayout({
     teamId: profile.team_id ?? null,
     teamName: profile.team?.name ?? null,
   };
+
+  const missingContact = missingContactFields({
+    phone_number: profile.phone_number,
+    personal_email: profile.personal_email,
+    date_of_birth: profile.date_of_birth,
+  });
 
   const canAccessTimeTracking = canAccessFeature(sidebarUser, "timeTracking");
   let initialActiveTimer: TimeEntryWithTag | null = null;
@@ -92,6 +100,7 @@ export default async function DashboardLayout({
         <MobileBottomNav />
         <TimerSheets />
         <LongTimerAlert />
+        <ContactReminderDialog profileId={profile.id} missingFields={missingContact} />
       </SpotlightProvider>
     </TimerProvider>
   );

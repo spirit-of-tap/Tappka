@@ -5,6 +5,7 @@ import { Cake, Check, Copy, Mail, Pencil, Phone, type LucideIcon } from 'lucide-
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
+import { missingContactFields } from '@/lib/profile/contact-validation';
 import { copyTextToClipboard } from '@/lib/utils/clipboard';
 
 import { ContactEditDialog } from './contact-edit-dialog';
@@ -21,6 +22,7 @@ interface ProfileContactListProps {
   /** Raw `YYYY-MM-DD` value, used to prefill the edit form. */
   dateOfBirth: string | null;
   isOwnProfile: boolean;
+  autoOpenEdit?: boolean;
 }
 
 export function ProfileContactList({
@@ -30,9 +32,11 @@ export function ProfileContactList({
   birthday,
   dateOfBirth,
   isOwnProfile,
+  autoOpenEdit = false,
 }: ProfileContactListProps) {
-  const [editOpen, setEditOpen] = useState(false);
-  const isIncomplete = !personalEmail || !phoneNumber || !birthday;
+  const [editOpen, setEditOpen] = useState(autoOpenEdit);
+  const isIncomplete =
+    missingContactFields({ phone_number: phoneNumber, personal_email: personalEmail, date_of_birth: dateOfBirth }).length > 0;
 
   return (
     <section aria-labelledby="profile-contact-heading" className="space-y-2">

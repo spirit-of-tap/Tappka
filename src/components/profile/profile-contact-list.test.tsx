@@ -97,6 +97,11 @@ describe('ProfileContactList', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('opens the edit dialog on mount with autoOpenEdit (?upravit=kontakt deep link)', async () => {
+    render(<ProfileContactList {...BASE_PROPS} isOwnProfile autoOpenEdit />);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
   it('prefills the form with current values', async () => {
     const user = userEvent.setup();
     render(

@@ -98,6 +98,7 @@
   --animate-rise: rise 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-breathe: breathe 1.6s ease-in-out infinite;
   --animate-sweep: sweep 1.4s ease-in-out infinite;
+  --animate-wiggle: wiggle 1.8s ease-in-out infinite;
 
   @keyframes ring-draw {
     from { stroke-dasharray: 0 1000; }
@@ -115,6 +116,13 @@
   @keyframes sweep {
     0% { transform: translateX(-100%); }
     100% { transform: translateX(250%); }
+  }
+  @keyframes wiggle {
+    0%, 70%, 100% { transform: rotate(0deg); }
+    10% { transform: rotate(-12deg); }
+    25% { transform: rotate(9deg); }
+    40% { transform: rotate(-6deg); }
+    55% { transform: rotate(3deg); }
   }
 }
 

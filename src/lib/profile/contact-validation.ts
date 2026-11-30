@@ -21,6 +21,23 @@ export interface ContactValues {
 
 export type ContactField = keyof ContactValues;
 
+export const CONTACT_FIELD_LABELS: Record<ContactField, string> = {
+  phone_number: 'telefon',
+  personal_email: 'osobní e-mail',
+  date_of_birth: 'narozeniny',
+};
+
+const CONTACT_FIELD_ORDER: ContactField[] = ['phone_number', 'personal_email', 'date_of_birth'];
+
+export function missingContactFields(
+  values: Partial<Record<ContactField, string | null | undefined>>,
+): ContactField[] {
+  return CONTACT_FIELD_ORDER.filter((field) => {
+    const value = values[field];
+    return value === null || value === undefined || value.trim().length === 0;
+  });
+}
+
 interface ContactOk {
   ok: true;
   value: ContactValues;
