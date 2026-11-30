@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/empty';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { MyEssayList } from './my-essay-list';
-import { DraftEssayList } from './draft-essay-list';
 import { CopyEssaysButton } from './copy-essays-button';
 import { MetricProgress } from '@/components/metrics/metric-progress';
 import { TeamPointsRanking } from '@/components/teams/team-points-ranking';
@@ -33,8 +32,6 @@ interface PrehledContentProps {
     approved_points_this_semester: number;
   };
   myEssays: EssayWithDetails[];
-  /** Unpublished essays, visible only to their author. */
-  drafts?: EssayWithDetails[];
   /** Team cohort year; drives which semester the progress strip shows. */
   onboardingYear?: number | null;
   votedEssayIds: Set<string>;
@@ -56,7 +53,6 @@ const KNIZNI_BODY_METRIC = getMetric('knizni-body');
 export function PrehledContent({
   stats,
   myEssays,
-  drafts = [],
   onboardingYear,
   votedEssayIds,
   awaitingReplyIds,
@@ -135,7 +131,7 @@ export function PrehledContent({
                 <Search />
               </Button>
             )}
-            {(myEssays.length > 0 || drafts.length > 0) && (
+            {myEssays.length > 0 && (
               <Button asChild size="sm" className="hidden sm:inline-flex">
                 <Link href="/cteni/eseje/nova">
                   <Plus className="size-4" />
@@ -170,9 +166,7 @@ export function PrehledContent({
           </InputGroup>
         )}
 
-        <DraftEssayList drafts={drafts} />
-
-        {myEssays.length === 0 && drafts.length > 0 ? null : myEssays.length === 0 ? (
+        {myEssays.length === 0 ? (
           <Empty className="gap-4 border border-dashed p-6 md:p-8">
             <EmptyHeader>
               <EmptyMedia variant="icon">

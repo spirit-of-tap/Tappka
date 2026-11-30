@@ -147,37 +147,4 @@ describe('PrehledContent', () => {
       expect(screen.getByText('Úvaha o čase')).toBeInTheDocument();
     });
   });
-  describe('koncepty', () => {
-    const draft = {
-      id: 'draft-1',
-      title: '',
-      updated_at: '2026-11-29T11:51:58Z',
-      book: { title_cs: 'Atomové návyky' },
-    } as unknown as EssayWithDetails;
-
-    it('lists untitled drafts with a link back to the editor', () => {
-      render(
-        <TooltipProvider>
-          <PrehledContent {...defaultProps} drafts={[draft]} />
-        </TooltipProvider>,
-      );
-
-      expect(screen.getByRole('heading', { name: 'Koncepty (1)' })).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: /Bez názvu/ })).toHaveAttribute(
-        'href',
-        '/cteni/eseje/draft-1/upravit',
-      );
-      expect(screen.queryByText('Zatím žádná esej')).not.toBeInTheDocument();
-    });
-
-    it('renders no drafts section when there are none', () => {
-      render(
-        <TooltipProvider>
-          <PrehledContent {...defaultProps} />
-        </TooltipProvider>,
-      );
-
-      expect(screen.queryByRole('heading', { name: /Koncepty/ })).not.toBeInTheDocument();
-    });
-  });
 });
