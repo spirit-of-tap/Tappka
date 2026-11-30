@@ -22,9 +22,9 @@ export interface ContactValues {
 export type ContactField = keyof ContactValues;
 
 export const CONTACT_FIELD_LABELS: Record<ContactField, string> = {
-  phone_number: 'telefon',
-  personal_email: 'osobní e-mail',
-  date_of_birth: 'narozeniny',
+  phone_number: 'Telefon',
+  personal_email: 'Osobní e-mail',
+  date_of_birth: 'Narozeniny',
 };
 
 const CONTACT_FIELD_ORDER: ContactField[] = ['phone_number', 'personal_email', 'date_of_birth'];

@@ -2,22 +2,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { ContactReminderDialog } from './contact-reminder-dialog';
+import { CONTACT_REMINDER_DISMISSED_KEY, ContactReminderDialog, contactReminderDayKey } from './contact-reminder-dialog';
 
 vi.mock('next/link', () => ({
   default: (props: React.ComponentProps<'a'>) => <a {...props} />,
 }));
 
 const PROFILE_ID = '00000000-0000-4000-8000-000000000001';
-const DISMISSED_KEY = 'tappka:profile:contact-reminder-dismissed';
 
-async function renderAndWaitForDialog(props: { missingFields: Parameters<typeof ContactReminderDialog>[0]['missingFields'] }) {
-  render(<ContactReminderDialog profileId={PROFILE_ID} {...props} />);
+type MissingFields = React.ComponentProps<typeof ContactReminderDialog>['missingFields'];
+
+async function renderAndWaitForDialog(missingFields: MissingFields) {
+  render(<ContactReminderDialog profileId={PROFILE_ID} missingFields={missingFields} />);
   return screen.findByRole('dialog', {}, { timeout: 3000 });
+}
+
+function yesterdayKey(): string {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  return contactReminderDayKey(yesterday);
 }
 
 describe('ContactReminderDialog', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     window.sessionStorage.clear();
   });
 
@@ -34,9 +42,9 @@ describe('ContactReminderDialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('stays hidden for the session once dismissed', () => {
+  it('stays hidden for the rest of the day once dismissed', () => {
     vi.useFakeTimers();
-    window.sessionStorage.setItem(DISMISSED_KEY, '1');
+    window.localStorage.setItem(CONTACT_REMINDER_DISMISSED_KEY, contactReminderDayKey(new Date()));
     render(<ContactReminderDialog profileId={PROFILE_ID} missingFields={['phone_number']} />);
     act(() => {
       vi.advanceTimersByTime(5000);
@@ -44,28 +52,38 @@ describe('ContactReminderDialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('opens after a short delay and names every missing field', async () => {
-    await renderAndWaitForDialog({ missingFields: ['phone_number', 'personal_email', 'date_of_birth'] });
-    expect(screen.getByText(/Chybí ti telefon, osobní e-mail a narozeniny/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Doplň svůj kontakt' })).toBeInTheDocument();
+  it('shows again on a later day even if it was dismissed before', async () => {
+    window.localStorage.setItem(CONTACT_REMINDER_DISMISSED_KEY, yesterdayKey());
+    await renderAndWaitForDialog(['phone_number']);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('names only the missing field when just one is empty', async () => {
-    await renderAndWaitForDialog({ missingFields: ['phone_number'] });
-    expect(screen.getByText(/Chybí ti telefon —/)).toBeInTheDocument();
+  it('opens after a short delay and lists every missing field with its label', async () => {
+    await renderAndWaitForDialog(['phone_number', 'personal_email', 'date_of_birth']);
+    expect(screen.getByRole('heading', { name: 'Doplň svůj kontakt' })).toBeInTheDocument();
+    expect(screen.getByText('Telefon')).toBeInTheDocument();
+    expect(screen.getByText('Osobní e-mail')).toBeInTheDocument();
+    expect(screen.getByText('Narozeniny')).toBeInTheDocument();
+  });
+
+  it('lists only the missing field when just one is empty', async () => {
+    await renderAndWaitForDialog(['phone_number']);
+    expect(screen.getByText('Telefon')).toBeInTheDocument();
+    expect(screen.queryByText('Osobní e-mail')).toBeNull();
+    expect(screen.queryByText('Narozeniny')).toBeNull();
   });
 
   it('links the CTA to the own profile with the edit deep link', async () => {
-    await renderAndWaitForDialog({ missingFields: ['personal_email'] });
+    await renderAndWaitForDialog(['personal_email']);
     const cta = screen.getByRole('link', { name: /Doplnit kontakt/i });
     expect(cta).toHaveAttribute('href', `/komunita/profil/${PROFILE_ID}?upravit=kontakt`);
   });
 
-  it('closes on Později and remembers the dismissal for the session', async () => {
+  it('closes on Později and remembers the dismissal for the rest of the day', async () => {
     const user = userEvent.setup();
-    await renderAndWaitForDialog({ missingFields: ['phone_number'] });
+    await renderAndWaitForDialog(['phone_number']);
     await user.click(screen.getByRole('button', { name: 'Později' }));
-    expect(window.sessionStorage.getItem(DISMISSED_KEY)).toBe('1');
+    expect(window.localStorage.getItem(CONTACT_REMINDER_DISMISSED_KEY)).toBe(contactReminderDayKey(new Date()));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

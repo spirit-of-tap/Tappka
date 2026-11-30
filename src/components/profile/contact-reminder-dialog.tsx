@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Pencil, PhoneCall } from 'lucide-react';
+import { Cake, Mail, Pencil, Phone, type LucideIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -14,10 +14,20 @@ import {
   DialogTitle,
 } from '@/components/ui/responsive-dialog';
 import { CONTACT_FIELD_LABELS, type ContactField } from '@/lib/profile/contact-validation';
-import { formatCzList } from '@/lib/utils/cz-list';
 
 const REMINDER_DELAY_MS = 800;
-const DISMISSED_STORAGE_KEY = 'tappka:profile:contact-reminder-dismissed';
+const STAGGER_MS = 120;
+export const CONTACT_REMINDER_DISMISSED_KEY = 'tappka:profile:contact-reminder:dismissed-day';
+
+const CONTACT_FIELD_ICONS: Record<ContactField, LucideIcon> = {
+  phone_number: Phone,
+  personal_email: Mail,
+  date_of_birth: Cake,
+};
+
+export function contactReminderDayKey(date: Date): string {
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
 
 interface ContactReminderDialogProps {
   profileId: string;
@@ -29,7 +39,7 @@ export function ContactReminderDialog({ profileId, missingFields }: ContactRemin
   const incomplete = missingFields.length > 0;
 
   useEffect(() => {
-    if (!incomplete || hasDismissed()) return;
+    if (!incomplete || hasDismissedToday()) return;
     const timeout = setTimeout(() => setOpen(true), REMINDER_DELAY_MS);
     return () => clearTimeout(timeout);
   }, [incomplete]);
@@ -38,23 +48,34 @@ export function ContactReminderDialog({ profileId, missingFields }: ContactRemin
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
-    if (!next) markDismissed();
+    if (!next) markDismissedToday();
   };
-
-  const missingLabels = missingFields.map((field) => CONTACT_FIELD_LABELS[field]);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary motion-safe:animate-rise">
-            <PhoneCall className="size-6 motion-safe:animate-wiggle" aria-hidden />
-          </div>
           <DialogTitle>Doplň svůj kontakt</DialogTitle>
-          <DialogDescription>
-            Chybí ti {formatCzList(missingLabels)} — ať se ti ostatní v Tappce můžou snadno ozvat, vyplň je na svém profilu.
-          </DialogDescription>
+          <DialogDescription>Ať se ti ostatní v Tappce můžou snadno ozvat, doplň si na profilu:</DialogDescription>
         </DialogHeader>
+        <ul className="space-y-2">
+          {missingFields.map((field, index) => {
+            const Icon = CONTACT_FIELD_ICONS[field];
+            const delay = `${index * STAGGER_MS}ms`;
+            return (
+              <li
+                key={field}
+                className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5 motion-safe:animate-rise"
+                style={{ animationDelay: delay }}
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <Icon className="size-4 motion-safe:animate-wiggle" style={{ animationDelay: delay }} aria-hidden />
+                </span>
+                <span className="text-sm font-medium text-foreground">{CONTACT_FIELD_LABELS[field]}</span>
+              </li>
+            );
+          })}
+        </ul>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
             Později
@@ -71,17 +92,17 @@ export function ContactReminderDialog({ profileId, missingFields }: ContactRemin
   );
 }
 
-function hasDismissed(): boolean {
+function hasDismissedToday(): boolean {
   try {
-    return window.sessionStorage.getItem(DISMISSED_STORAGE_KEY) !== null;
+    return window.localStorage.getItem(CONTACT_REMINDER_DISMISSED_KEY) === contactReminderDayKey(new Date());
   } catch {
     return false;
   }
 }
 
-function markDismissed(): void {
+function markDismissedToday(): void {
   try {
-    window.sessionStorage.setItem(DISMISSED_STORAGE_KEY, '1');
+    window.localStorage.setItem(CONTACT_REMINDER_DISMISSED_KEY, contactReminderDayKey(new Date()));
   } catch {
     return;
   }
