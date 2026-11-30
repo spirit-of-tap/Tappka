@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUserProfile } from '@/lib/auth-helpers';
-import { getUserBookPointsStats, getTeamBookPointsStats, getAllEssays } from '@/lib/essays/queries';
+import { getUserBookPointsStats, getTeamBookPointsStats, getAllEssays, getMyDraftEssays } from '@/lib/essays/queries';
 import { getMyLoans } from '@/lib/library/queries';
 import { getEssaysAwaitingReply } from '@/lib/essays/awaiting-reply';
 import { PrehledContent } from '@/components/essays/prehled-content';
@@ -25,9 +25,10 @@ export default async function PrehledPage() {
   const profile = await getCurrentUserProfile(supabase, { user, includeTeam: true });
   if (!profile) redirect('/auth/login');
 
-  const [stats, myEssays, teamStats, votesResult, loans] = await Promise.all([
+  const [stats, myEssays, drafts, teamStats, votesResult, loans] = await Promise.all([
     getUserBookPointsStats(supabase, profile.id),
     getAllEssays(supabase, { authorProfileId: profile.id }),
+    getMyDraftEssays(supabase, profile.id),
     profile.team_id ? getTeamBookPointsStats(supabase, profile.team_id) : Promise.resolve([]),
     supabase.from('essay_votes').select('essay_id').eq('voter_profile_id', profile.id),
     getMyLoans(supabase, profile.id).catch(() => []),
@@ -57,6 +58,7 @@ export default async function PrehledPage() {
       <PrehledContent
         stats={stats}
         myEssays={myEssays}
+        drafts={drafts}
         onboardingYear={profile.team?.onboardingYear}
         votedEssayIds={votedEssayIds}
         awaitingReplyIds={awaitingReplyIds}

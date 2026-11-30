@@ -299,6 +299,26 @@ export async function getAllEssays(
   return sort === 'best' ? sortByPopularity(essays) : essays;
 }
 
+/**
+ * The author's unpublished essays. An essay stays a koncept until it is first
+ * saved with a title, and nothing else lists it, so without this an untitled
+ * essay is reachable only by its URL.
+ */
+export async function getMyDraftEssays(
+  supabase: SupabaseClient<Database>,
+  profileId: string,
+): Promise<EssayWithDetails[]> {
+  const { data, error } = await supabase
+    .from('essays')
+    .select(ESSAY_DETAIL_SELECT)
+    .eq('author_profile_id', profileId)
+    .is('published_at', null)
+    .is('removed_at', null)
+    .order('updated_at', { ascending: false });
+  if (error) throw error;
+  return mapEssayRows((data ?? []) as unknown as EssayRawRow[]);
+}
+
 export async function getEssaysByTeam(
   supabase: SupabaseClient<Database>,
   teamId: string,
