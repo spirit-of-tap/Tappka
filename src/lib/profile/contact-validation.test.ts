@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { validateContactInput } from './contact-validation';
+import { missingContactFields, validateContactInput } from './contact-validation';
 
 const TODAY = new Date(2026, 10, 23);
 
@@ -55,5 +55,29 @@ describe('validateContactInput', () => {
     const result = validateContactInput({ phone_number: 'x', personal_email: 'y', date_of_birth: 'z' }, TODAY);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(Object.keys(result.errors)).toHaveLength(3);
+  });
+});
+
+describe('missingContactFields', () => {
+  it('returns all fields when nothing is filled in', () => {
+    expect(missingContactFields({ phone_number: null, personal_email: null, date_of_birth: null })).toEqual([
+      'phone_number',
+      'personal_email',
+      'date_of_birth',
+    ]);
+    expect(missingContactFields({})).toEqual(['phone_number', 'personal_email', 'date_of_birth']);
+  });
+
+  it('treats blank strings as missing', () => {
+    expect(missingContactFields({ phone_number: '   ', personal_email: '', date_of_birth: '2003-05-17' })).toEqual([
+      'phone_number',
+      'personal_email',
+    ]);
+  });
+
+  it('returns an empty list when everything is filled in', () => {
+    expect(
+      missingContactFields({ phone_number: '+420 777 123 456', personal_email: 'jmeno@gmail.com', date_of_birth: '2003-05-17' }),
+    ).toEqual([]);
   });
 });

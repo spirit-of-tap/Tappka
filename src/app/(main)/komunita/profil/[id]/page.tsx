@@ -36,12 +36,12 @@ import { getEssaySourceDisplay } from '@/lib/essays/source-display';
 
 interface PageProps {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ from?: string; tab?: string }>;
+  searchParams: Promise<{ from?: string; tab?: string; upravit?: string }>;
 }
 
 export default async function ProfilePage({ params, searchParams }: PageProps) {
   const { id } = await params;
-  const { from, tab } = await searchParams;
+  const { from, tab, upravit } = await searchParams;
   const supabase = await createClient();
 
   const [profile, currentUserProfile] = await Promise.all([
@@ -228,12 +228,14 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
               </dl>
 
               <ProfileContactList
+                key={upravit === 'kontakt' ? 'edit-kontakt' : 'kontakt'}
                 workEmail={profile.work_email}
                 personalEmail={profile.personal_email}
                 phoneNumber={profile.phone_number}
                 birthday={birthday}
                 dateOfBirth={profile.date_of_birth}
                 isOwnProfile={isOwnProfile}
+                autoOpenEdit={isOwnProfile && upravit === 'kontakt'}
               />
             </div>
           </TabsContent>
