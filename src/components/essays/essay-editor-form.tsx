@@ -4,7 +4,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-  BookOpen, Check, CloudOff, Search,
+  BookOpen, Check, CloudOff, Info, Search,
   MoreHorizontal, History, Trash2, X,
 } from 'lucide-react';
 
@@ -93,10 +93,12 @@ function SaveStatus({
   status,
   isDirty,
   lastSavedAt,
+  isDraft,
 }: {
   status: EssaySaveStatus;
   isDirty: boolean;
   lastSavedAt: Date | null;
+  isDraft: boolean;
 }) {
   const [justSaved, setJustSaved] = useState(false);
   const prevStatusRef = useRef(status);
@@ -138,7 +140,7 @@ function SaveStatus({
       ) : status === 'saved' && lastSavedAt ? (
         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
           <Check className="size-3.5 text-success-strong" />
-          Uloženo{' '}
+          {isDraft ? 'Uloženo jako koncept' : 'Uloženo'}{' '}
           <span className="tabular-nums">
             {lastSavedAt.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}
           </span>
@@ -170,6 +172,11 @@ export function EssayEditorForm({ initialEssay, profileId }: EssayEditorFormProp
   const [essayId, setEssayId] = useState<string | null>(initialEssay?.id ?? null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // Mirrors the server rule: the first save with a non-empty title publishes
+  // the essay, and nothing ever unpublishes it.
+  const [isPublished, setIsPublished] = useState(initialEssay?.published_at != null);
+  const isPublishedRef = useRef(isPublished);
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   // The save closure must read the newest values, not the ones captured when
   // the debounce timer was armed.
@@ -220,6 +227,20 @@ export function EssayEditorForm({ initialEssay, profileId }: EssayEditorFormProp
     });
   }, [update]);
 
+  const announceVisibility = useCallback((savedTitle: string) => {
+    if (isPublishedRef.current) return;
+    if (savedTitle.trim()) {
+      isPublishedRef.current = true;
+      setIsPublished(true);
+      toast.success('Esej je zveřejněná', { description: 'Teď ji uvidí ostatní.' });
+      return;
+    }
+    toast.info('Uloženo jako koncept', {
+      description: 'Bez názvu esej ostatní neuvidí. Doplň název a ulož ji.',
+      action: { label: 'Doplnit název', onClick: () => titleInputRef.current?.focus() },
+    });
+  }, []);
+
   const persist = useCallback(async () => {
     const { title: t, content: c, bookId, contentSourceId, essayId: id } = latestRef.current;
     const payload = { title: t, content_json: normalizeContentJson(c.json), content_text: c.text, book_id: bookId, content_source_id: contentSourceId };
@@ -245,6 +266,7 @@ export function EssayEditorForm({ initialEssay, profileId }: EssayEditorFormProp
       } finally {
         creatingRef.current = false;
       }
+      announceVisibility(t);
       return;
     }
 
@@ -255,7 +277,8 @@ export function EssayEditorForm({ initialEssay, profileId }: EssayEditorFormProp
       keepalive: true,
     });
     if (!res.ok) throw new Error('save failed');
-  }, [migrate]);
+    announceVisibility(t);
+  }, [migrate, announceVisibility]);
 
   const hasSomethingToSave = title.trim().length > 0 || content.text.trim().length > 0
     || selectedBook !== null || selectedSource !== null;
@@ -438,6 +461,8 @@ export function EssayEditorForm({ initialEssay, profileId }: EssayEditorFormProp
     && !draftBannerDismissed
     && isDraftNewerThan(draft, initialEssay?.updated_at ?? null);
   const safeDraftPayload = draft !== null ? sanitizeEssayDraft(draft.payload) : null;
+  const showMissingTitleHint = !isPublished && !title.trim()
+    && (content.text.trim().length > 0 || essayId !== null);
 
   return (
     <div className="space-y-4">
@@ -447,7 +472,7 @@ export function EssayEditorForm({ initialEssay, profileId }: EssayEditorFormProp
         <BackButton requestNavigation={guard.requestNavigation} />
 
         <div className="flex items-center gap-1">
-          <SaveStatus status={status} isDirty={isDirty} lastSavedAt={lastSavedAt} />
+          <SaveStatus status={status} isDirty={isDirty} lastSavedAt={lastSavedAt} isDraft={!isPublished} />
 
           <Button
             variant="outline"
@@ -754,12 +779,20 @@ export function EssayEditorForm({ initialEssay, profileId }: EssayEditorFormProp
       <div className="space-y-3">
         <Label htmlFor="essay-title" className="sr-only">Název eseje</Label>
         <Input
+          ref={titleInputRef}
           id="essay-title"
           value={title}
           onChange={(e) => handleTitleChange(e.target.value)}
           placeholder="Název eseje"
+          aria-describedby={showMissingTitleHint ? 'essay-title-hint' : undefined}
           className="h-auto rounded-none border-0 border-b border-border/70 bg-transparent px-0 py-2 font-heading text-2xl leading-tight font-bold shadow-none motion-safe:transition-colors placeholder:text-muted-foreground/40 focus-visible:border-primary/60 focus-visible:ring-0 md:text-3xl"
         />
+        {showMissingTitleHint && (
+          <p id="essay-title-hint" className="flex items-center gap-1.5 text-sm text-warning-strong">
+            <Info className="size-4 shrink-0" aria-hidden />
+            Bez názvu zůstane esej jen jako koncept a ostatní ji neuvidí.
+          </p>
+        )}
 
         {/* A fixed floor, not a viewport fraction: on a tall window 60vh of
             blank paper reads as a rendering bug rather than an invitation. */}

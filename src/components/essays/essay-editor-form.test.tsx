@@ -22,6 +22,9 @@ vi.mock('@/components/essays/tiptap-editor', () => ({
   ),
 }));
 
+const toastMock = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
+vi.mock('sonner', () => ({ toast: toastMock }));
+
 const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
 function jsonResponse(body: unknown, status = 200) {
@@ -65,6 +68,8 @@ beforeEach(() => {
   fetchSpy.mockReset();
   push.mockReset();
   replace.mockReset();
+  toastMock.success.mockReset();
+  toastMock.info.mockReset();
   mockSearchParams.delete('book');
   mockSearchParams.delete('source');
   // jsdom starts with a single history entry, so BackButton's fallback path
@@ -933,5 +938,57 @@ describe('EssayEditorForm — draft recovery', () => {
 
     // The saved copy missed the newest keystrokes, so the draft must survive.
     expect(window.localStorage.getItem(buildDraftKey(essayScope))).not.toBeNull();
+  });
+});
+
+describe('EssayEditorForm — draft visibility', () => {
+  it('warns that an untitled essay stays a draft and is hidden from others', async () => {
+    fetchSpy.mockResolvedValue(jsonResponse({ data: { id: 'essay-1' } }, 201));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    render(<EssayEditorForm />);
+    await user.type(screen.getByLabelText('Text eseje'), 'Text bez názvu');
+
+    expect(screen.getByText(/zůstane esej jen jako koncept/)).toBeInTheDocument();
+
+    await user.click(saveButton());
+
+    await waitFor(() => expect(toastMock.info).toHaveBeenCalledTimes(1));
+    expect(toastMock.info.mock.calls[0][0]).toBe('Uloženo jako koncept');
+    expect(toastMock.success).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Uloženo jako koncept/, { selector: 'span' })).toBeInTheDocument();
+  });
+
+  it('announces publication once, on the first save with a title', async () => {
+    fetchSpy.mockResolvedValue(jsonResponse({}, 200));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    render(<EssayEditorForm initialEssay={{ ...draftEssay, title: '' }} />);
+    expect(screen.getByText(/zůstane esej jen jako koncept/)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Název eseje'), 'Atomic Habits');
+    expect(screen.queryByText(/zůstane esej jen jako koncept/)).not.toBeInTheDocument();
+    await user.click(saveButton());
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Esej je zveřejněná', expect.anything()));
+
+    await user.type(screen.getByLabelText('Název eseje'), '!');
+    await user.click(saveButton());
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+    expect(toastMock.success).toHaveBeenCalledTimes(1);
+    expect(toastMock.info).not.toHaveBeenCalled();
+  });
+
+  it('stays silent when editing an already published essay', async () => {
+    fetchSpy.mockResolvedValue(jsonResponse({}, 200));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    render(<EssayEditorForm initialEssay={publishedEssay} />);
+    await user.type(screen.getByLabelText('Název eseje'), '!');
+    await user.click(saveButton());
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+    expect(toastMock.success).not.toHaveBeenCalled();
+    expect(toastMock.info).not.toHaveBeenCalled();
+    expect(screen.queryByText(/zůstane esej jen jako koncept/)).not.toBeInTheDocument();
   });
 });
