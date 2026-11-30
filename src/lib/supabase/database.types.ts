@@ -1115,6 +1115,8 @@ export type Database = {
           body: string
           created_at: string
           created_by_profile_id: string
+          github_issue_number: number | null
+          github_issue_url: string | null
           id: string
           resolved_at: string | null
           updated_at: string
@@ -1125,6 +1127,8 @@ export type Database = {
           body: string
           created_at?: string
           created_by_profile_id: string
+          github_issue_number?: number | null
+          github_issue_url?: string | null
           id?: string
           resolved_at?: string | null
           updated_at?: string
@@ -1135,6 +1139,8 @@ export type Database = {
           body?: string
           created_at?: string
           created_by_profile_id?: string
+          github_issue_number?: number | null
+          github_issue_url?: string | null
           id?: string
           resolved_at?: string | null
           updated_at?: string
@@ -1486,6 +1492,7 @@ export type Database = {
           personal_email: string | null
           phone_number: string | null
           picture: string | null
+          preferred_name: string | null
           role: Database["public"]["Enums"]["profile_role"]
           team_id: string | null
           team_left_at: string | null
@@ -1510,6 +1517,7 @@ export type Database = {
           personal_email?: string | null
           phone_number?: string | null
           picture?: string | null
+          preferred_name?: string | null
           role?: Database["public"]["Enums"]["profile_role"]
           team_id?: string | null
           team_left_at?: string | null
@@ -1534,6 +1542,7 @@ export type Database = {
           personal_email?: string | null
           phone_number?: string | null
           picture?: string | null
+          preferred_name?: string | null
           role?: Database["public"]["Enums"]["profile_role"]
           team_id?: string | null
           team_left_at?: string | null
@@ -3722,6 +3731,10 @@ export type Database = {
       remove_training_session: {
         Args: { p_session_id: string }
         Returns: undefined
+      }
+      remove_training_session_guest: {
+        Args: { p_session_id: string; p_profile_id: string }
+        Returns: number
       }
       search_training_sessions: { Args: { p_query: string }; Returns: string[] }
       show_limit: { Args: never; Returns: number }

@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { PageLoading } from "@/components/ui/page-loading";
 import { AlertCircle, Clock, MailX } from "lucide-react";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -96,11 +97,7 @@ export default function Page({
   searchParams: Promise<{ error: string }>;
 }) {
   return (
-    <Suspense fallback={
-      <div className="flex min-h-svh w-full items-center justify-center">
-        <div className="animate-pulse text-muted-foreground">Načítám...</div>
-      </div>
-    }>
+    <Suspense fallback={<PageLoading className="min-h-svh" />}>
       <ErrorContent searchParams={searchParams} />
     </Suspense>
   );

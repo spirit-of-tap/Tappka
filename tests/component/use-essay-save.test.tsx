@@ -51,6 +51,26 @@ describe("useEssaySave", () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  it("calls onBlocked instead of saving a dirty change while disabled", async () => {
+    const save = vi.fn().mockResolvedValue(undefined)
+    const onBlocked = vi.fn()
+    const { result } = renderHook(() => useEssaySave({ save, enabled: false, onBlocked }))
+
+    await act(async () => {
+      await result.current.save()
+    })
+    expect(onBlocked).not.toHaveBeenCalled()
+
+    act(() => result.current.markDirty())
+    await act(async () => {
+      await result.current.save()
+    })
+
+    expect(save).not.toHaveBeenCalled()
+    expect(onBlocked).toHaveBeenCalledTimes(1)
+    expect(result.current.isDirty).toBe(true)
+  })
+
   it("sets an error status and keeps the change dirty so the next save() retries it", async () => {
     const save = vi.fn().mockRejectedValue(new Error("network down"))
     const { result } = renderHook(() => useEssaySave({ save, enabled: true }))

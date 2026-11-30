@@ -77,8 +77,8 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     const now = new Date().toISOString();
     let revisionNo: number | null = null;
     let revisionUpdatedAt = now;
-    // There is no explicit publish step: the essay becomes visible to
-    // everyone the moment it first has a title, as a side effect of autosave.
+    // Essays created before titles became mandatory may still be unpublished;
+    // their first titled save publishes them.
     let shouldAutoPublish = false;
 
     if (hasContentUpdate) {
@@ -101,10 +101,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
           : (latest?.content_json ?? {}),
       );
 
-      // An essay is allowed to be untitled before it's ever been visible; once
-      // it has a title (and so has been auto-published), the title can't be
-      // cleared back out.
-      if (existing.published_at != null && !nextTitle) {
+      if (!nextTitle) {
         return NextResponse.json({ error: 'Název eseje je povinný' }, { status: 400 });
       }
       if (nextTitle.length > MAX_TITLE_LENGTH) {

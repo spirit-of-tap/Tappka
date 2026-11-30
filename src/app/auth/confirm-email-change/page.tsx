@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ConfirmClient } from "./confirm-client";
+import { PageLoading } from "@/components/ui/page-loading";
 
 interface ConfirmEmailChangePageProps {
   searchParams: Promise<{
@@ -44,15 +45,7 @@ export default function Page({
   searchParams,
 }: ConfirmEmailChangePageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-svh w-full items-center justify-center">
-          <div className="animate-pulse text-muted-foreground">
-            Načítám...
-          </div>
-        </div>
-      }
-    >
+    <Suspense fallback={<PageLoading className="min-h-svh" />}>
       <ConfirmContent searchParams={searchParams} />
     </Suspense>
   );

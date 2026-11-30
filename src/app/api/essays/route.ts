@@ -87,11 +87,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: sourceError }, { status: 400 });
     }
 
-    // The essay may be empty in every field at creation time — a title-less
-    // essay stays a private draft. There is no explicit publish step: it
-    // becomes visible to everyone the moment it first has a title, whether
-    // that happens here on the first save or later (see PATCH /api/essays/[id]).
+    // There is no explicit publish step and no drafts: an essay must have a
+    // title to be saved at all, and is visible to everyone from the first save.
     const trimmedTitle = typeof title === 'string' ? title.trim() : '';
+    if (!trimmedTitle) {
+      return NextResponse.json({ error: 'Název eseje je povinný' }, { status: 400 });
+    }
     if (trimmedTitle.length > MAX_TITLE_LENGTH) {
       return NextResponse.json({ error: 'Název eseje je příliš dlouhý' }, { status: 400 });
     }
@@ -110,7 +111,7 @@ export async function POST(request: NextRequest) {
         author_profile_id: profile.id,
         book_id: book_id ?? null,
         content_source_id: content_source_id ?? null,
-        published_at: trimmedTitle ? new Date().toISOString() : null,
+        published_at: new Date().toISOString(),
         created_by_profile_id: profile.id,
         updated_by_profile_id: profile.id,
       })
