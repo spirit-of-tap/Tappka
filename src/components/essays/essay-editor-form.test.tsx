@@ -132,6 +132,22 @@ describe('EssayEditorForm — essay creation', () => {
   });
 });
 
+describe('EssayEditorForm — title is required', () => {
+  it('refuses to save an untitled essay and points the author at the title', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    render(<EssayEditorForm />);
+    await user.type(screen.getByLabelText('Název eseje'), 'x');
+    await user.clear(screen.getByLabelText('Název eseje'));
+    await user.click(saveButton());
+
+    expect(fetchSpy.mock.calls.filter(([url]) => url === '/api/essays')).toHaveLength(0);
+    expect(screen.getByText('Esej potřebuje název, jinak ji nejde uložit.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Název eseje')).toHaveFocus();
+    expect(screen.getByLabelText('Název eseje')).toHaveAttribute('aria-invalid', 'true');
+  });
+});
+
 describe('EssayEditorForm — save button', () => {
   it('is disabled until there is an unsaved change', () => {
     render(<EssayEditorForm initialEssay={draftEssay} />);
@@ -351,6 +367,7 @@ describe('EssayEditorForm — content source', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
     render(<EssayEditorForm />);
+    await user.type(screen.getByLabelText('Název eseje'), 'Founders notes');
     await user.type(screen.getByLabelText('Hledat knihu nebo jiný zdroj'), 'Founders');
     await vi.advanceTimersByTimeAsync(400);
 

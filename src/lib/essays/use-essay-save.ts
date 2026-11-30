@@ -5,8 +5,10 @@ export type EssaySaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 interface UseEssaySaveOptions {
   /** Performs one save. Must throw on failure. */
   save: () => Promise<void>;
-  /** False while there is nothing savable yet (e.g. an untouched /nova page). */
+  /** False while the document can't be saved yet (e.g. it has no title). */
   enabled: boolean;
+  /** Called instead of saving when a dirty document is not `enabled`. */
+  onBlocked?: () => void;
 }
 
 export interface UseEssaySaveResult {
@@ -24,19 +26,21 @@ export interface UseEssaySaveResult {
  * backoff — the author decides when to save (button or Cmd/Ctrl+S), and an
  * error simply leaves the change dirty so pressing Save again retries it.
  */
-export function useEssaySave({ save, enabled }: UseEssaySaveOptions): UseEssaySaveResult {
+export function useEssaySave({ save, enabled, onBlocked }: UseEssaySaveOptions): UseEssaySaveResult {
   const [status, setStatus] = useState<EssaySaveStatus>('idle');
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [isDirty, setIsDirty] = useState(false);
 
   const saveRef = useRef(save);
   const enabledRef = useRef(enabled);
+  const onBlockedRef = useRef(onBlocked);
   const dirtyRef = useRef(false);
   const inFlightRef = useRef(false);
 
   useEffect(() => {
     saveRef.current = save;
     enabledRef.current = enabled;
+    onBlockedRef.current = onBlocked;
   });
 
   const markDirty = useCallback(() => {
@@ -45,7 +49,11 @@ export function useEssaySave({ save, enabled }: UseEssaySaveOptions): UseEssaySa
   }, []);
 
   const runSave = useCallback(async () => {
-    if (!enabledRef.current || !dirtyRef.current || inFlightRef.current) return;
+    if (!dirtyRef.current || inFlightRef.current) return;
+    if (!enabledRef.current) {
+      onBlockedRef.current?.();
+      return;
+    }
 
     inFlightRef.current = true;
     dirtyRef.current = false;

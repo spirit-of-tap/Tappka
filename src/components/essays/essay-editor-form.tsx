@@ -257,11 +257,18 @@ export function EssayEditorForm({ initialEssay, profileId }: EssayEditorFormProp
     if (!res.ok) throw new Error('save failed');
   }, [migrate]);
 
-  const hasSomethingToSave = title.trim().length > 0 || content.text.trim().length > 0
-    || selectedBook !== null || selectedSource !== null;
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const [titleMissing, setTitleMissing] = useState(false);
+  const handleSaveBlocked = useCallback(() => {
+    setTitleMissing(true);
+    titleInputRef.current?.focus();
+    toast.error('Doplň název eseje', { description: 'Bez názvu esej nejde uložit.' });
+  }, []);
+
   const { status, lastSavedAt, isDirty, markDirty, save } = useEssaySave({
     save: persist,
-    enabled: hasSomethingToSave,
+    enabled: title.trim().length > 0,
+    onBlocked: handleSaveBlocked,
   });
   const guard = useUnsavedChangesGuard(isDirty || status === 'saving');
 
@@ -754,12 +761,23 @@ export function EssayEditorForm({ initialEssay, profileId }: EssayEditorFormProp
       <div className="space-y-3">
         <Label htmlFor="essay-title" className="sr-only">Název eseje</Label>
         <Input
+          ref={titleInputRef}
           id="essay-title"
           value={title}
-          onChange={(e) => handleTitleChange(e.target.value)}
+          onChange={(e) => {
+            setTitleMissing(false);
+            handleTitleChange(e.target.value);
+          }}
           placeholder="Název eseje"
+          aria-invalid={titleMissing || undefined}
+          aria-describedby={titleMissing ? 'essay-title-error' : undefined}
           className="h-auto rounded-none border-0 border-b border-border/70 bg-transparent px-0 py-2 font-heading text-2xl leading-tight font-bold shadow-none motion-safe:transition-colors placeholder:text-muted-foreground/40 focus-visible:border-primary/60 focus-visible:ring-0 md:text-3xl"
         />
+        {titleMissing && (
+          <p id="essay-title-error" className="text-sm text-destructive">
+            Esej potřebuje název, jinak ji nejde uložit.
+          </p>
+        )}
 
         {/* A fixed floor, not a viewport fraction: on a tall window 60vh of
             blank paper reads as a rendering bug rather than an invitation. */}
