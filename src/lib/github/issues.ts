@@ -96,11 +96,44 @@ function readStateReason(value: unknown): IssueStateReason {
  * already stored, so a GitHub outage only means it gets no issue link.
  */
 export async function createFeedbackIssue(body: string, kind: FeedbackKind = 'idea'): Promise<CreatedIssue | null> {
+  const result = await createFeedbackIssueWithDiagnostics(body, kind);
+  return result.issue;
+}
+
+/** Machine-readable outcome for preview debugging (never includes the token). */
+export interface FeedbackIssueDebug {
+  status: 'created' | 'skipped_no_token' | 'http_error' | 'network_error' | 'invalid_payload';
+  httpStatus?: number;
+  detail?: string;
+  vercelEnv?: string;
+}
+
+function previewEnv(): string {
+  return process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? 'unknown';
+}
+
+function truncateDetail(value: string, maxLength = 300): string {
+  return value.length > maxLength ? `${value.slice(0, maxLength)}…` : value;
+}
+
+/**
+ * Same as {@link createFeedbackIssue} but also reports *why* it did (not)
+ * create an issue. The wrapper above keeps the original signature so existing
+ * callers and tests stay untouched; the feedback route uses this variant so
+ * preview deployments can surface the reason in logs and the API response.
+ */
+export async function createFeedbackIssueWithDiagnostics(
+  body: string,
+  kind: FeedbackKind = 'idea',
+): Promise<{ issue: CreatedIssue | null; debug: FeedbackIssueDebug }> {
+  const vercelEnv = previewEnv();
   const token = process.env.GITHUB_ISSUES_TOKEN;
   if (!token) {
-    serverLogger.console.warn('github.issue.create skipped: GITHUB_ISSUES_TOKEN is not set');
-    return null;
+    serverLogger.console.warn('github.issue.create skipped: GITHUB_ISSUES_TOKEN is not set', { vercelEnv });
+    return { issue: null, debug: { status: 'skipped_no_token', vercelEnv } };
   }
+
+  serverLogger.console.log('github.issue.create start', { kind, vercelEnv, bodyLength: body.length });
 
   try {
     const response = await fetch(`${GITHUB_API_BASE}/repos/${GITHUB_REPO}/issues`, {
@@ -119,20 +152,29 @@ export async function createFeedbackIssue(body: string, kind: FeedbackKind = 'id
     });
 
     if (!response.ok) {
-      serverLogger.console.error('github.issue.create failed', { status: response.status });
-      return null;
+      const rawDetail =
+        typeof response.text === 'function' ? await response.text().catch(() => '') : '';
+      const detail = truncateDetail(rawDetail);
+      serverLogger.console.error('github.issue.create failed', {
+        status: response.status,
+        vercelEnv,
+        detail: detail || undefined,
+      });
+      return { issue: null, debug: { status: 'http_error', httpStatus: response.status, detail, vercelEnv } };
     }
 
     const issue = (await response.json()) as GitHubIssueResponse;
     if (typeof issue.number !== 'number' || typeof issue.html_url !== 'string') {
-      serverLogger.console.error('github.issue.create returned an unexpected payload');
-      return null;
+      serverLogger.console.error('github.issue.create returned an unexpected payload', { vercelEnv });
+      return { issue: null, debug: { status: 'invalid_payload', vercelEnv } };
     }
 
-    return { number: issue.number, url: issue.html_url };
+    serverLogger.console.log('github.issue.create ok', { issueNumber: issue.number, vercelEnv });
+    return { issue: { number: issue.number, url: issue.html_url }, debug: { status: 'created', vercelEnv } };
   } catch (error) {
-    serverLogger.console.error('github.issue.create error', { error: String(error) });
-    return null;
+    const detail = truncateDetail(error instanceof Error ? error.message : String(error));
+    serverLogger.console.error('github.issue.create error', { vercelEnv, detail });
+    return { issue: null, debug: { status: 'network_error', detail, vercelEnv } };
   }
 }
 

@@ -133,8 +133,23 @@ export function FeedbackComposer({ onCreated }: FeedbackComposerProps) {
           imageKeys: attachments.flatMap((item) => (item.status === 'ready' && item.key ? [item.key] : [])),
         }),
       });
-      const payload = (await res.json().catch(() => ({}))) as { data?: FeedbackWithAuthor; error?: string };
+      const payload = (await res.json().catch(() => ({}))) as {
+        data?: FeedbackWithAuthor;
+        error?: string;
+        debug?: { github?: { status?: string; httpStatus?: number; detail?: string }; linked?: boolean };
+      };
       if (!res.ok || !payload.data) throw new Error(payload.error ?? 'Nápad se nepodařilo odeslat.');
+      if (payload.debug) {
+        // Visible in preview devtools; server detail stays in Vercel logs.
+        console.log('[feedback] GitHub sync:', payload.debug);
+        if (!payload.debug.linked) {
+          const reason =
+            payload.debug.github?.httpStatus !== undefined
+              ? `GitHub ${payload.debug.github.status} (HTTP ${payload.debug.github.httpStatus})`
+              : `GitHub ${payload.debug.github?.status ?? 'unlinked'}`;
+          toast.error(`Poznámka uložena, ale GitHub sync selhal — ${reason}. Detail v konzoli a Vercel logs.`);
+        }
+      }
       onCreated(payload.data, kind);
       attachments.forEach((item) => URL.revokeObjectURL(item.previewUrl));
       setTitle('');

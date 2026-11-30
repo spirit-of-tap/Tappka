@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createFeedbackIssue, listGitHubIssueComments, listGitHubIssues } from './issues';
+import { createFeedbackIssue, createFeedbackIssueWithDiagnostics, listGitHubIssueComments, listGitHubIssues } from './issues';
 
 const TOKEN = 'test-token';
 const API = 'https://api.github.com/repos/spirit-of-tap/Tappka/issues';
@@ -88,6 +88,48 @@ describe('createFeedbackIssue', () => {
     fetchMock.mockRejectedValueOnce(new Error('network down'));
 
     await expect(createFeedbackIssue('Nápad')).resolves.toBeNull();
+  });
+});
+
+describe('createFeedbackIssueWithDiagnostics', () => {
+  it('reports skipped_no_token without calling GitHub', async () => {
+    delete process.env.GITHUB_ISSUES_TOKEN;
+
+    const result = await createFeedbackIssueWithDiagnostics('Nápad');
+
+    expect(result.issue).toBeNull();
+    expect(result.debug.status).toBe('skipped_no_token');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('reports created on success', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ number: 7, html_url: 'https://github.com/spirit-of-tap/Tappka/issues/7' }),
+    );
+
+    const result = await createFeedbackIssueWithDiagnostics('Nápad');
+
+    expect(result.issue).toEqual({ number: 7, url: 'https://github.com/spirit-of-tap/Tappka/issues/7' });
+    expect(result.debug.status).toBe('created');
+  });
+
+  it('reports the HTTP status on failure', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'nope' }, { ok: false, status: 422 }));
+
+    const result = await createFeedbackIssueWithDiagnostics('Nápad');
+
+    expect(result.issue).toBeNull();
+    expect(result.debug.status).toBe('http_error');
+    expect(result.debug.httpStatus).toBe(422);
+  });
+
+  it('reports network errors', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('network down'));
+
+    const result = await createFeedbackIssueWithDiagnostics('Nápad');
+
+    expect(result.issue).toBeNull();
+    expect(result.debug.status).toBe('network_error');
   });
 });
 

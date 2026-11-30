@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUserProfile } from '@/lib/auth-helpers';
-import { createFeedbackIssue } from '@/lib/github/issues';
+import { createFeedbackIssueWithDiagnostics, type FeedbackIssueDebug } from '@/lib/github/issues';
 import { composeFeedbackBody } from '@/lib/feedback/content';
 import { FEEDBACK_LIMITS, isOwnFeedbackImageKey } from '@/lib/feedback/limits';
 import { isFeedbackKind } from '@/lib/feedback/status';
@@ -15,6 +15,11 @@ const MAX_FEEDBACK_PER_DAY = FEEDBACK_LIMITS.maxPerDay;
 const FEEDBACK_RATE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const AUTHOR_SELECT = `*, author:profiles!author_profile_id(id, name, picture, role)`;
+
+/** Preview + local responses carry the GitHub reason; production stays minimal. */
+function isPreviewDebugEnabled(): boolean {
+  return process.env.VERCEL_ENV === 'preview' || process.env.NODE_ENV !== 'production';
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -85,7 +90,10 @@ export async function POST(request: NextRequest) {
 
     if (error) throw error;
 
-    const issue = await createFeedbackIssue(trimmed, kind);
+    const { issue, debug } = await createFeedbackIssueWithDiagnostics(trimmed, kind);
+    const previewDebug: { debug?: { github: FeedbackIssueDebug; linked: boolean } } = isPreviewDebugEnabled()
+      ? { debug: { github: debug, linked: false } }
+      : {};
     if (issue) {
       try {
         // RLS only lets admins update feedback, so the system link uses the
@@ -99,13 +107,25 @@ export async function POST(request: NextRequest) {
           .single();
         if (linkError) throw linkError;
         revalidatePath('/zpetna-vazba');
-        return NextResponse.json({ data: linked }, { status: 201 });
+        if (previewDebug.debug) previewDebug.debug.linked = true;
+        return NextResponse.json({ data: linked, ...previewDebug }, { status: 201 });
       } catch (linkError) {
         serverLogger.console.error('POST /api/feedback link error:', linkError);
+        if (previewDebug.debug) {
+          return NextResponse.json(
+            { data, ...previewDebug, error: 'Poznámka uložena, ale propojení s GitHub issue selhalo.' },
+            { status: 201 },
+          );
+        }
       }
+    } else if (previewDebug.debug) {
+      serverLogger.console.warn('POST /api/feedback github unlinked', {
+        githubStatus: debug.status,
+        httpStatus: debug.httpStatus,
+      });
     }
 
-    return NextResponse.json({ data }, { status: 201 });
+    return NextResponse.json({ data, ...previewDebug }, { status: 201 });
   } catch (error) {
     serverLogger.console.error('POST /api/feedback error:', error);
     return NextResponse.json({ error: 'Nepodařilo se odeslat zpětnou vazbu' }, { status: 500 });
