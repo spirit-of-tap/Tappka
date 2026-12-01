@@ -194,7 +194,28 @@ describe('listGitHubIssues', () => {
         comments: 2,
         stateReason: null,
         closedAt: null,
+        author: null,
       },
+    ]);
+  });
+
+  it('maps the issue author and avatar so the board can show the owner', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        items: [
+          rawIssue(7, { user: { login: 'kulo', avatar_url: 'https://avatars.githubusercontent.com/u/1' } }),
+          rawIssue(8, { user: { login: 'someone' } }),
+          rawIssue(9, { user: null }),
+        ],
+      }),
+    );
+
+    const issues = await listGitHubIssues();
+
+    expect(issues.map((issue) => issue.author)).toEqual([
+      { login: 'kulo', avatarUrl: 'https://avatars.githubusercontent.com/u/1' },
+      { login: 'someone', avatarUrl: null },
+      null,
     ]);
   });
 

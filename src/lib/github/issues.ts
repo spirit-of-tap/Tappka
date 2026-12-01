@@ -1,6 +1,6 @@
 import { serverLogger } from '@/lib/server-logger';
 
-import type { GitHubIssue } from '@/lib/feedback/cards';
+import type { GitHubIssue, GitHubIssueAuthor } from '@/lib/feedback/cards';
 import { FEEDBACK_ISSUE_FOOTER } from '@/lib/feedback/content';
 import { FEEDBACK_KIND_LABELS, type FeedbackKind, type IssueStateReason } from '@/lib/feedback/status';
 import { buildIssueTitle } from '@/lib/feedback/title';
@@ -34,6 +34,7 @@ interface GitHubIssueResponse {
   created_at?: unknown;
   comments?: unknown;
   pull_request?: unknown;
+  user?: unknown;
 }
 
 function githubHeaders(token?: string): Record<string, string> {
@@ -65,6 +66,16 @@ function readLabels(value: unknown): string[] {
   });
 }
 
+function readIssueAuthor(value: unknown): GitHubIssueAuthor | null {
+  if (!value || typeof value !== 'object') return null;
+  const user = value as Record<string, unknown>;
+  if (typeof user.login !== 'string' || user.login.length === 0) return null;
+  return {
+    login: user.login,
+    avatarUrl: typeof user.avatar_url === 'string' ? user.avatar_url : null,
+  };
+}
+
 function mapIssue(raw: GitHubIssueResponse): GitHubIssue | null {
   if (raw.pull_request) return null;
   if (typeof raw.number !== 'number') return null;
@@ -83,6 +94,7 @@ function mapIssue(raw: GitHubIssueResponse): GitHubIssue | null {
     comments: typeof raw.comments === 'number' ? raw.comments : 0,
     stateReason: readStateReason(raw.state_reason),
     closedAt: typeof raw.closed_at === 'string' ? raw.closed_at : null,
+    author: readIssueAuthor(raw.user),
   };
 }
 
