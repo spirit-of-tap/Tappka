@@ -2,6 +2,53 @@
 
 Issue: [#233](https://github.com/spirit-of-tap/Tappka/issues/233) · Date: 2026-12-02
 
+## Změny po review (2026-12-02) — mají přednost před textem níže
+
+- **Žádné shrnutí.** Interaktivní příprava je jen stránka; API ukládá prázdný
+  `content_json` a publikuje podle přítomnosti stránky (`kind = 'interactive'`),
+  ne podle textu. Prázdné stavy a zpráva do Teams berou stránku jako obsah.
+- **Žádné pole s kódem.** Facilitace stránku **nahraje jako soubor `.html`**
+  (tlačítko nebo přetažení) nebo **vloží ze schránky** (tlačítko nebo Ctrl+V
+  mimo textová pole). Editor ukazuje jen indikátor „Stránka nahrána" (zdroj,
+  velikost, Nahradit, Odebrat) a náhled tak, jak ho uvidí ostatní.
+- **Odkaz na Claude** se blokuje, protože artefakt časem zmizí a učící
+  organizace přijde o přípravu v historii TS (ne kvůli přihlášení — veřejný
+  artefakt otevřít jde). Dialog to tak i vysvětluje.
+
+### Norma „Tappka stránka v3" (prompt v3, `ai-prompt.ts`)
+
+1. **Stránka je cokoli** — vlastní HTML, formátování, kvízy, karty, poznámky.
+   Nepíše cíl, harmonogram, místo ani čas (to je v hlavičce TS).
+2. **Paměť:** `localStorage` → Tappka ho ukládá každému zvlášť
+   (`training_session_preparation_state`), na všech zařízeních. Jen řetězce,
+   ≤ 100 KB. Vlastní „Začít znovu" stránka nemá — je pod rámem v Tappce.
+3. **Checklist je standardní blok pro úkoly** (`TAPPKA CHECKLIST v2`,
+   `checklist-snippet.ts`): kdykoli mají lidé něco splnit, stránka ho vloží
+   beze změny a mění jen pole `CHECKLIST`. Odškrtnutí pod `tappka:checklist`
+   jako pole id. Úkol pro konkrétní lidi: `for: ["klic"]`.
+4. **Kdo se dívá:** `window.tappka.viewer` = `{ key, firstName, role }`,
+   `window.tappka.people` = všichni na TS (facilitace, tým, crossy) ve stejném
+   tvaru. Klíč = slug jména unikátní v rámci TS (`buildPreparationPeople`,
+   `people.ts`); stejné klíče dostane AI v promptu. Stránka nikdy nedostane
+   celé jméno, e-mail ani id. Kdo není na seznamu, je `role: "host"`.
+5. **Obsah na míru:** stránka zobrazuje verzi pro `window.tappka.perspective`
+   (výchozí = viewer) a zavolá `window.tappka.personalize()`. **Tappka pak
+   sama nad rámem ukáže přepínač „Příprava pro…"** (vždy jde zobrazit verze
+   ostatních, vypadá všude stejně; stránka vlastní přepínač nedělá). Přepnutí
+   přijde jako událost `tappka:perspective`. Cizí verze je jen ke čtení —
+   stránka v ní nic neukládá; ukládá se vždy jen do paměti toho, kdo se dívá.
+   Vždy existuje obecná verze pro lidi mimo seznam.
+6. **Mimo Tappku** (`window.tappka` chybí) stránka funguje dál a ukazuje
+   obecnou verzi se všemi úkoly.
+
+Riziko k vědomí: CSP povoluje `img-src https:`, takže stránka by teoreticky
+mohla klíč a křestní jméno poslat ven v URL obrázku. Dostává jen tyto dva
+údaje a jména lidí na TS jsou v Tappce stejně viditelná; zpřísnění `img-src`
+na allowlist by rozbilo obrázky z běžných webů.
+- **Facilitace vidí přípravu jako ostatní** přes „Jak to vidí ostatní".
+- Stránka nemá vlastní „Začít znovu" — resetuje Tappka pod rámem (stránka
+  v sandboxu by po `location.reload()` nastartovala se starými odpověďmi).
+
 ## Intent
 
 Facilitátoři a facilitátorky vkládají do přípravy na TS jen odkaz na Claude
