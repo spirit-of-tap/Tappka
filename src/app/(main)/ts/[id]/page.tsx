@@ -24,6 +24,8 @@ import { buildGoogleCalendarUrl } from "@/lib/training-sessions/calendar"
 import { findConflicts } from "@/lib/training-sessions/conflicts"
 import { TS_ROUTES } from "@/lib/training-sessions/constants"
 import { formatConflict, formatDayHeading, formatTimeRange, teamAccentStyles } from "@/lib/training-sessions/format"
+import { buildPreparationPeople, viewerPerson } from "@/lib/training-sessions/interactive/people"
+import { getOwnPreparationState } from "@/lib/training-sessions/interactive/queries"
 import {
   getReflection,
   getSessionDetail,
@@ -124,7 +126,23 @@ export default async function TsDetailPage({ params }: PageProps) {
     session.facilitators.flatMap((f) => (f.profile ? [f.profile.id] : [])),
   )
   const preparationJson = (session.preparation?.content_json as object | null) ?? null
-  const attachments = await listAttachments(supabase, session.id)
+  const preparationKind = session.preparation?.kind ?? "rich"
+  const interactiveHtml = preparationKind === "interactive" ? (session.preparation?.interactive_html ?? null) : null
+  // Loaded once: the attendance tab needs the team; an interactive page and the AI prompt need everyone coming.
+  const needsPeople = canEditPrep || interactiveHtml !== null
+  const teamMembersPromise = isOwnTeam || needsPeople ? listTeamMembers(supabase, session.team_id) : null
+  const [attachments, preparationState, teamMembers] = await Promise.all([
+    listAttachments(supabase, session.id),
+    interactiveHtml ? getOwnPreparationState(supabase, session.id, profile.id) : Promise.resolve({}),
+    needsPeople && teamMembersPromise ? teamMembersPromise : Promise.resolve([]),
+  ])
+  const peopleById = buildPreparationPeople({
+    teamMembers,
+    crosses: session.guests.flatMap((g) => (g.profile ? [{ id: g.profile.id, name: g.profile.name }] : [])),
+    facilitatorIds: session.facilitators.flatMap((f) => (f.profile ? [f.profile.id] : [])),
+  })
+  const participants = { teamName: session.team?.name ?? null, people: [...peopleById.values()] }
+  const viewerPreparationPerson = viewerPerson(peopleById, { id: profile.id, name: profile.name })
   // Own team gets tabs (Docházka, Reflexe); everyone else sees the preparation under a plain heading.
   const hasTabs = isOwnTeam
   const canCopyPreparation =
@@ -141,6 +159,11 @@ export default async function TsDetailPage({ params }: PageProps) {
       upcoming={status === "upcoming"}
       contentJson={preparationJson}
       publishedAt={session.preparation?.published_at ?? null}
+      kind={preparationKind}
+      interactiveHtml={interactiveHtml}
+      preparationState={preparationState}
+      participants={participants}
+      viewerPerson={viewerPreparationPerson}
       attachments={attachments}
       startsAt={session.starts_at}
       endsAt={session.ends_at}
@@ -151,7 +174,7 @@ export default async function TsDetailPage({ params }: PageProps) {
 
   if (isOwnTeam) {
     const [members, attendance, reflection] = await Promise.all([
-      listTeamMembers(supabase, session.team_id),
+      teamMembersPromise ?? listTeamMembers(supabase, session.team_id),
       listAttendance(supabase, session.id),
       getReflection(supabase, session.id),
     ])

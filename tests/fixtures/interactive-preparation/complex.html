@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Příprava: Vyjednávání</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Poppins:wght@600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px;
+    font-family: var(--tappka-font, Roboto, system-ui, sans-serif);
+    background: var(--tappka-background, #fffaf5);
+    color: var(--tappka-foreground, #2b211c);
+    line-height: 1.5;
+  }
+  h1, h2 { font-family: Poppins, var(--tappka-font, system-ui), sans-serif; }
+  h1 { font-size: 1.35rem; margin: 0; }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  .muted { color: var(--tappka-muted-foreground, #6b5e55); font-size: 0.9rem; }
+  .header { margin-bottom: 16px; }
+
+  .tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--tappka-border, #e7ddd3); margin-bottom: 16px; scrollbar-width: none; }
+  .tab {
+    min-height: 44px; padding: 0 14px; border: 0; background: none; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap;
+    color: var(--tappka-muted-foreground, #6b5e55); border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .tab[aria-selected="true"] { color: var(--tappka-foreground, #2b211c); border-bottom-color: var(--tappka-primary, #c2410c); }
+  .tab .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 6px; background: var(--tappka-success, #15803d); vertical-align: middle; }
+
+  .card {
+    background: var(--tappka-card, #fff); color: var(--tappka-card-foreground, #2b211c);
+    border: 1px solid var(--tappka-border, #e7ddd3); border-radius: var(--tappka-radius, 0.5rem);
+    padding: 16px; margin-bottom: 12px;
+  }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .role p { margin: 6px 0 0; }
+  .pill { display: inline-block; font-size: 0.75rem; font-weight: 500; padding: 2px 10px; border-radius: 999px; background: var(--tappka-muted, #f3ede7); }
+
+  button {
+    min-height: 44px; padding: 0 16px; font: inherit; font-weight: 500; cursor: pointer; border-radius: var(--tappka-radius, 0.5rem);
+    border: 1px solid var(--tappka-border, #e7ddd3); background: var(--tappka-card, #fff); color: var(--tappka-foreground, #2b211c);
+  }
+  button.primary { background: var(--tappka-primary, #c2410c); color: var(--tappka-primary-foreground, #fff); border-color: transparent; }
+  button.danger { background: var(--tappka-destructive, #b91c1c); color: #fff; border-color: transparent; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--tappka-primary, #c2410c); outline-offset: 2px; }
+
+  .option { display: flex; width: 100%; text-align: left; align-items: center; gap: 10px; margin-bottom: 8px; padding: 10px 14px; height: auto; }
+  .option.correct { border-color: var(--tappka-success, #15803d); background: color-mix(in oklab, var(--tappka-success, #15803d) 12%, transparent); }
+  .option.wrong { border-color: var(--tappka-destructive, #b91c1c); background: color-mix(in oklab, var(--tappka-destructive, #b91c1c) 12%, transparent); }
+  .explain { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--tappka-radius, 0.5rem); background: var(--tappka-muted, #f3ede7); font-size: 0.9rem; }
+  .quiz-nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+  .timer { text-align: center; }
+  .clock { font-family: Poppins, system-ui, sans-serif; font-size: clamp(3rem, 16vw, 5rem); font-variant-numeric: tabular-nums; margin: 8px 0; }
+  .clock.ending { color: var(--tappka-warning, #b45309); }
+  .clock.over { color: var(--tappka-destructive, #b91c1c); }
+  .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .preset[aria-pressed="true"] { border-color: var(--tappka-primary, #c2410c); color: var(--tappka-primary, #c2410c); }
+
+  label.field { display: block; font-weight: 500; margin: 12px 0 6px; }
+  textarea, input[type="text"] {
+    width: 100%; padding: 10px; font: inherit; color: inherit;
+    border: 1px solid var(--tappka-border, #e7ddd3); border-radius: var(--tappka-radius, 0.5rem);
+    background: var(--tappka-background, #fffaf5);
+  }
+  textarea { min-height: 80px; resize: vertical; }
+  .footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .status { font-size: 0.8rem; color: var(--tappka-success, #15803d); min-height: 1.2em; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+  <div class="header">
+    <span class="pill">TS · Vyjednávání</span>
+    <h1>Vyjednávání bez vítězů a poražených</h1>
+  </div>
+
+  <!-- TAPPKA CHECKLIST v2 — vlož beze změny, uprav jen pole CHECKLIST -->
+<section class="tappka-checklist" aria-labelledby="tappka-checklist-title">
+  <div class="tappka-checklist__head">
+    <h2 id="tappka-checklist-title">Co mám před TS splnit</h2>
+    <span class="tappka-checklist__count" aria-live="polite"></span>
+  </div>
+  <div class="tappka-checklist__bar" role="progressbar" aria-label="Splněno" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+  <ul class="tappka-checklist__list"></ul>
+  <p class="tappka-checklist__done" hidden>Hotovo, máš všechno připravené.</p>
+  <p class="tappka-checklist__readonly" hidden></p>
+</section>
+<style>
+  .tappka-checklist { background: var(--tappka-card, #fff); color: var(--tappka-card-foreground, #2b211c); border: 1px solid var(--tappka-border, #e7ddd3); border-radius: var(--tappka-radius, 0.5rem); padding: 16px; margin: 0 0 16px; font-family: var(--tappka-font, Roboto, system-ui, sans-serif); }
+  .tappka-checklist__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .tappka-checklist__head h2 { font-size: 1.05rem; margin: 0; }
+  .tappka-checklist__count { font-size: 0.85rem; color: var(--tappka-muted-foreground, #6b5e55); white-space: nowrap; }
+  .tappka-checklist__bar { height: 6px; border-radius: 999px; background: var(--tappka-muted, #f3ede7); overflow: hidden; margin: 10px 0 4px; }
+  .tappka-checklist__bar > div { height: 100%; width: 0; background: var(--tappka-primary, #c2410c); transition: width .3s ease; }
+  .tappka-checklist__list { list-style: none; margin: 0; padding: 0; }
+  .tappka-checklist__item { border-top: 1px solid var(--tappka-border, #e7ddd3); }
+  .tappka-checklist__item:first-child { border-top: 0; }
+  .tappka-checklist__label { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding: 10px 0; cursor: pointer; }
+  .tappka-checklist__label input { width: 22px; height: 22px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--tappka-primary, #c2410c); cursor: pointer; }
+  .tappka-checklist__text { font-weight: 500; line-height: 1.4; }
+  .tappka-checklist__detail { display: block; font-weight: 400; font-size: 0.875rem; color: var(--tappka-muted-foreground, #6b5e55); margin-top: 2px; }
+  .tappka-checklist__link { display: inline-block; font-size: 0.875rem; color: var(--tappka-primary, #c2410c); margin: -4px 0 10px 34px; }
+  .tappka-checklist__item.is-done .tappka-checklist__text { text-decoration: line-through; color: var(--tappka-muted-foreground, #6b5e55); }
+  .tappka-checklist__done { margin: 8px 0 0; font-size: 0.9rem; color: var(--tappka-success, #15803d); font-weight: 500; }
+  .tappka-checklist__readonly { margin: 8px 0 0; font-size: 0.85rem; color: var(--tappka-muted-foreground, #6b5e55); }
+  .tappka-checklist__tag { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 500; background: var(--tappka-muted, #f3ede7); color: var(--tappka-muted-foreground, #6b5e55); vertical-align: 1px; }
+  .tappka-checklist__label input:disabled { cursor: not-allowed; }
+  .tappka-checklist :focus-visible { outline: 2px solid var(--tappka-primary, #c2410c); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .tappka-checklist__bar > div { transition: none; } }
+</style>
+<script>
+(function () {
+  var CHECKLIST = [
+    { id: "precti-getting-to-yes", text: "Přečti si 1. kapitolu Getting to Yes", detail: "Asi 30 minut. Hlavně rozdíl mezi zájmy a pozicemi." },
+    { id: "uvod-pro-crossy", text: "Projdi si krátký úvod do Getting to Yes", detail: "10 minut, ať víš, o čem tým mluví.", link: "https://www.pon.harvard.edu/tag/getting-to-yes/", for: ["adam-ryba"] },
+    { id: "priprav-scenar", text: "Připrav modelovou situaci pro hraní rolí", detail: "Zadání pro obě strany, max. jedna strana A4.", for: ["ondrej-kulhavy"] },
+    { id: "kviz", text: "Projdi kvíz níže", detail: "5 otázek, každá s vysvětlením." },
+    { id: "batna", text: "Vyplň svoje zájmy a BATNA pro modelovou situaci", detail: "Záložka Moje příprava níže." },
+    { id: "kolo-nanecisto", text: "Zkus si jedno kolo hraní rolí s někým z týmu", detail: "Časovač je v záložce Hraní rolí." }
+  ];
+  var KEY = "tappka:checklist";
+  var root = document.querySelector(".tappka-checklist");
+  if (!root) return;
+  var ids = CHECKLIST.map(function (item) { return item.id; });
+  // Who is looking, and whose version is shown (Tappka's switcher). Outside Tappka both are null.
+  function me() { var t = window.tappka; return t && t.viewer ? t.viewer.key : null; }
+  function shown() { var t = window.tappka; return (t && t.perspective) || me(); }
+  function readOnly() { return me() !== null && shown() !== me(); }
+  function visible() {
+    var key = shown();
+    return CHECKLIST.filter(function (item) { return !item.for || key === null || item.for.indexOf(key) >= 0; });
+  }
+  function firstName(key) {
+    var people = (window.tappka && window.tappka.people) || [];
+    for (var i = 0; i < people.length; i++) if (people[i].key === key) return people[i].firstName;
+    return key;
+  }
+  if (CHECKLIST.some(function (item) { return item.for; }) && window.tappka && window.tappka.personalize) window.tappka.personalize();
+  var done = [];
+  try { done = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { done = []; }
+  if (!Array.isArray(done)) done = [];
+  done = done.filter(function (id) { return ids.indexOf(id) >= 0; });
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} }
+
+  function render() {
+    var list = root.querySelector(".tappka-checklist__list");
+    list.textContent = "";
+    var items = visible();
+    var locked = readOnly();
+    items.forEach(function (item) {
+      var isDone = done.indexOf(item.id) >= 0;
+      var li = document.createElement("li");
+      li.className = "tappka-checklist__item" + (isDone ? " is-done" : "");
+      var label = document.createElement("label");
+      label.className = "tappka-checklist__label";
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = isDone && !locked;
+      box.disabled = locked;
+      box.addEventListener("change", function () {
+        done = box.checked ? done.concat([item.id]) : done.filter(function (id) { return id !== item.id; });
+        save();
+        render();
+      });
+      var text = document.createElement("span");
+      text.className = "tappka-checklist__text";
+      text.textContent = item.text;
+      if (item.for && !locked) {
+        var tag = document.createElement("span");
+        tag.className = "tappka-checklist__tag";
+        tag.textContent = "jen pro tebe";
+        text.append(tag);
+      }
+      if (item.detail) {
+        var detail = document.createElement("span");
+        detail.className = "tappka-checklist__detail";
+        detail.textContent = item.detail;
+        text.append(detail);
+      }
+      label.append(box, text);
+      li.append(label);
+      if (item.link) {
+        var a = document.createElement("a");
+        a.className = "tappka-checklist__link";
+        a.href = item.link;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = "Otevřít";
+        li.append(a);
+      }
+      list.append(li);
+    });
+    var finished = locked ? 0 : items.filter(function (item) { return done.indexOf(item.id) >= 0; }).length;
+    var pct = items.length ? Math.round((finished / items.length) * 100) : 0;
+    var bar = root.querySelector(".tappka-checklist__bar");
+    bar.firstElementChild.style.width = pct + "%";
+    bar.setAttribute("aria-valuenow", String(pct));
+    root.querySelector(".tappka-checklist__count").textContent = finished + " z " + items.length;
+    root.querySelector(".tappka-checklist__done").hidden = locked || finished !== items.length || items.length === 0;
+    var note = root.querySelector(".tappka-checklist__readonly");
+    note.hidden = !locked;
+    note.textContent = locked ? "Prohlížíš úkoly pro: " + firstName(shown()) + ". Odškrtávat můžeš jen ve své verzi." : "";
+  }
+  render();
+  window.addEventListener("tappka:perspective", render);
+})();
+</script>
+<!-- /TAPPKA CHECKLIST -->
+
+  <section class="card role" aria-labelledby="role-title">
+    <h2 id="role-title">Tvoje role ve hře</h2>
+    <p class="pill" id="role-name"></p>
+    <p id="role-brief"></p>
+    <p class="muted" id="role-goal"></p>
+  </section>
+
+
+  <div class="tabs" role="tablist" aria-label="Části přípravy">
+    <button class="tab" role="tab" id="tab-kviz" aria-controls="panel-kviz">Kvíz</button>
+    <button class="tab" role="tab" id="tab-hra" aria-controls="panel-hra">Hraní rolí</button>
+    <button class="tab" role="tab" id="tab-poznamky" aria-controls="panel-poznamky">Moje příprava</button>
+  </div>
+
+  <!-- Kvíz -->
+  <section role="tabpanel" id="panel-kviz" aria-labelledby="tab-kviz">
+    <div class="card" id="quiz"></div>
+  </section>
+
+  <!-- Hraní rolí -->
+  <section role="tabpanel" id="panel-hra" aria-labelledby="tab-hra" hidden>
+    <div class="card timer">
+      <h2>Časovač pro hraní rolí</h2>
+      <p class="muted">Vyber délku kola. Časovač běží jen na tomhle zařízení.</p>
+      <div class="row" role="group" aria-label="Délka kola" id="presets"></div>
+      <div class="clock" id="clock" aria-live="off">05:00</div>
+      <div class="row">
+        <button class="primary" id="start">Spustit</button>
+        <button id="pause" disabled>Pozastavit</button>
+        <button id="restart">Znovu</button>
+      </div>
+      <p class="muted" id="rounds" style="margin-top:12px"></p>
+    </div>
+  </section>
+
+  <!-- Moje příprava -->
+  <section role="tabpanel" id="panel-poznamky" aria-labelledby="tab-poznamky" hidden>
+    <div class="card">
+      <h2>Moje vyjednávací pozice</h2>
+      <label class="field" for="n-zajmy">Jaké jsou moje skutečné zájmy (ne pozice)?</label>
+      <textarea id="n-zajmy" data-key="poznamky:zajmy"></textarea>
+      <label class="field" for="n-batna">Moje BATNA – co udělám, když se nedohodneme?</label>
+      <input type="text" id="n-batna" data-key="poznamky:batna" autocomplete="off">
+      <label class="field" for="n-otazka">Otázka, kterou chci na TS probrat</label>
+      <textarea id="n-otazka" data-key="poznamky:otazka"></textarea>
+    </div>
+  </section>
+
+  <div class="footer">
+    <span class="status" id="status" aria-live="polite"></span>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- storage helpers (Tappka saves localStorage per person, across devices) ----
+  function load(key, fallback) {
+    try { var raw = localStorage.getItem(key); return raw === null ? fallback : JSON.parse(raw); } catch (e) { return fallback; }
+  }
+  var statusTimer;
+  function save(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      var el = document.getElementById("status");
+      el.textContent = "Uloženo";
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(function () { el.textContent = ""; }, 1500);
+    } catch (e) {
+      document.getElementById("status").textContent = "Nepodařilo se uložit";
+    }
+  }
+
+  // ---- data ----
+  var QUESTIONS = [
+    { q: "Protistrana trvá na ceně 30 000 Kč. Co je nejlepší první krok?", options: ["Hned nabídnout 25 000 Kč", "Zeptat se, proč je pro ni zrovna tahle částka důležitá", "Odmítnout a odejít", "Rozdělit rozdíl napůl"], answer: 1, why: "Pozice (30 000 Kč) skrývá zájmy. Otázkou „proč“ je odkryješ a můžeš hledat řešení, které je uspokojí jinak než cenou." },
+    { q: "Co je BATNA?", options: ["Nejvyšší cena, kterou zaplatím", "Nejlepší alternativa k dohodě, pokud se nedohodneme", "Kompromis, na kterém se obě strany shodnou", "Taktika tlaku na protistranu"], answer: 1, why: "Best Alternative To a Negotiated Agreement. Čím silnější BATNA, tím silnější vyjednávací pozice." },
+    { q: "Rozhovor se vyhrocuje a protistrana útočí osobně. Jak reagovat podle principu „lidé ≠ problém“?", options: ["Oplatit to stejně", "Uznat emoci a vrátit se k věci", "Ignorovat a pokračovat", "Ukončit jednání"], answer: 1, why: "Emoce uznej („chápu, že tě to štve“) a vrať rozhovor k problému. Na lidi měkce, na problém tvrdě." },
+    { q: "Proč hledat víc možností dřív, než se rozhodnete?", options: ["Aby jednání trvalo déle", "Aby bylo z čeho vybírat a koláč se mohl zvětšit", "Aby protistrana znejistěla", "Není to potřeba"], answer: 1, why: "Oddělit vymýšlení od rozhodování pomáhá najít řešení, která přinášejí víc oběma stranám." },
+    { q: "Které kritérium je nejvíc „objektivní“?", options: ["Kolik chci já", "Tržní cena srovnatelných kanceláří", "Kolik chtěl minulý nájemník", "Co zrovna řekne šéf:ka"], answer: 1, why: "Objektivní kritérium je nezávislé na vůli obou stran – třeba trh, precedent nebo odborný posudek." }
+  ];
+  var PRESETS = [3, 5, 10];
+  var TABS = ["kviz", "hra", "poznamky"];
+
+  // ---- state ----
+  var answers = load("kviz:answers", {});        // { [index]: chosenOption }
+  var quizIndex = load("kviz:index", 0);
+  var preset = load("hra:preset", 5);
+  var rounds = load("hra:rounds", 0);
+
+  // ---- "done" dots on the tabs ----
+  function notesFilled() {
+    return ["poznamky:zajmy", "poznamky:batna", "poznamky:otazka"].filter(function (k) { return String(load(k, "")).trim() !== ""; }).length;
+  }
+  function updateProgress() {
+    markTab("kviz", Object.keys(answers).length === QUESTIONS.length);
+    markTab("hra", rounds > 0);
+    markTab("poznamky", notesFilled() === 3);
+  }
+  function markTab(name, done) {
+    var tab = document.getElementById("tab-" + name);
+    var dot = tab.querySelector(".dot");
+    if (done && !dot) { dot = document.createElement("span"); dot.className = "dot"; dot.setAttribute("aria-label", "hotovo"); tab.append(dot); }
+    if (!done && dot) dot.remove();
+  }
+
+  // ---- tabs (keyboard accessible) ----
+  function selectTab(name, focus) {
+    TABS.forEach(function (t) {
+      var tab = document.getElementById("tab-" + t);
+      var selected = t === name;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      document.getElementById("panel-" + t).hidden = !selected;
+      if (selected && focus) tab.focus();
+    });
+    save("ui:tab", name);
+  }
+  TABS.forEach(function (t, i) {
+    var tab = document.getElementById("tab-" + t);
+    tab.addEventListener("click", function () { selectTab(t, false); });
+    tab.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") selectTab(TABS[(i + 1) % TABS.length], true);
+      if (e.key === "ArrowLeft") selectTab(TABS[(i - 1 + TABS.length) % TABS.length], true);
+    });
+  });
+  // ---- quiz ----
+  function renderQuiz() {
+    var box = document.getElementById("quiz");
+    box.innerHTML = "";
+    var answeredAll = Object.keys(answers).length === QUESTIONS.length;
+    if (quizIndex >= QUESTIONS.length && answeredAll) {
+      var score = QUESTIONS.filter(function (q, i) { return answers[i] === q.answer; }).length;
+      var h = document.createElement("h2"); h.textContent = "Výsledek: " + score + " z " + QUESTIONS.length;
+      var p = document.createElement("p"); p.className = "muted";
+      p.textContent = score === QUESTIONS.length ? "Skvělé, máš to v malíčku." : "Dobrý základ. Na TS si projdeme, co tě zaskočilo.";
+      var again = document.createElement("button"); again.textContent = "Projít odpovědi znovu";
+      again.addEventListener("click", function () { quizIndex = 0; save("kviz:index", 0); renderQuiz(); });
+      box.append(h, p, again);
+      if (score === QUESTIONS.length && typeof window.confetti === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        window.confetti({ particleCount: 90, spread: 70, origin: { y: 0.3 } });
+      }
+      return;
+    }
+    quizIndex = Math.min(quizIndex, QUESTIONS.length - 1);
+    var item = QUESTIONS[quizIndex];
+    var chosen = answers[quizIndex];
+    var title = document.createElement("p"); title.className = "muted"; title.textContent = "Otázka " + (quizIndex + 1) + " z " + QUESTIONS.length;
+    var q = document.createElement("h2"); q.textContent = item.q;
+    box.append(title, q);
+    item.options.forEach(function (text, i) {
+      var b = document.createElement("button");
+      b.className = "option";
+      b.textContent = text;
+      if (chosen !== undefined) {
+        b.disabled = true;
+        if (i === item.answer) b.classList.add("correct");
+        else if (i === chosen) b.classList.add("wrong");
+      }
+      b.addEventListener("click", function () {
+        answers[quizIndex] = i; save("kviz:answers", answers); updateProgress(); renderQuiz();
+      });
+      box.append(b);
+    });
+    if (chosen !== undefined) {
+      var why = document.createElement("p"); why.className = "explain";
+      why.textContent = (chosen === item.answer ? "Správně. " : "Ne tak docela. ") + item.why;
+      box.append(why);
+    }
+    var nav = document.createElement("div"); nav.className = "quiz-nav";
+    var prev = document.createElement("button"); prev.textContent = "Zpět"; prev.disabled = quizIndex === 0;
+    prev.addEventListener("click", function () { quizIndex -= 1; save("kviz:index", quizIndex); renderQuiz(); });
+    var next = document.createElement("button"); next.className = "primary";
+    next.textContent = quizIndex === QUESTIONS.length - 1 ? "Vyhodnotit" : "Další";
+    next.disabled = chosen === undefined;
+    next.addEventListener("click", function () { quizIndex += 1; save("kviz:index", quizIndex); renderQuiz(); });
+    nav.append(prev, next);
+    box.append(nav);
+  }
+
+  // ---- timer (running time is not saved; the chosen length and finished rounds are) ----
+  var remaining = preset * 60, ticking = null;
+  var clock = document.getElementById("clock");
+  function fmt(s) { var a = Math.abs(s); return (s < 0 ? "−" : "") + String(Math.floor(a / 60)).padStart(2, "0") + ":" + String(a % 60).padStart(2, "0"); }
+  function drawClock() {
+    clock.textContent = fmt(remaining);
+    clock.className = "clock" + (remaining <= 0 ? " over" : remaining <= 30 ? " ending" : "");
+    document.getElementById("rounds").textContent = rounds > 0 ? "Odehraná kola: " + rounds : "Zatím žádné odehrané kolo";
+  }
+  function stop() { clearInterval(ticking); ticking = null; document.getElementById("start").disabled = false; document.getElementById("pause").disabled = true; }
+  document.getElementById("start").addEventListener("click", function () {
+    if (ticking) return;
+    document.getElementById("start").disabled = true; document.getElementById("pause").disabled = false;
+    ticking = setInterval(function () {
+      remaining -= 1;
+      if (remaining === 0) { rounds += 1; save("hra:rounds", rounds); updateProgress(); clock.setAttribute("aria-live", "assertive"); }
+      drawClock();
+    }, 1000);
+  });
+  document.getElementById("pause").addEventListener("click", stop);
+  document.getElementById("restart").addEventListener("click", function () { stop(); remaining = preset * 60; clock.setAttribute("aria-live", "off"); drawClock(); });
+  function renderPresets() {
+    var box = document.getElementById("presets"); box.innerHTML = "";
+    PRESETS.forEach(function (m) {
+      var b = document.createElement("button"); b.className = "preset"; b.textContent = m + " min";
+      b.setAttribute("aria-pressed", String(m === preset));
+      b.addEventListener("click", function () { preset = m; save("hra:preset", m); stop(); remaining = m * 60; renderPresets(); drawClock(); });
+      box.append(b);
+    });
+  }
+
+  // ---- notes ----
+  document.querySelectorAll("[data-key]").forEach(function (field) {
+    field.value = load(field.dataset.key, "");
+    field.addEventListener("input", function () { save(field.dataset.key, field.value); updateProgress(); });
+  });
+
+  // ---- per-person role (Tappka norm: personalize(), perspective, read-only for others) ----
+  var ROLES = {
+    "ondrej-kulhavy": { name: "Pronajímatel", brief: "Vlastníš kancelář v centru a potřebuješ ji pronajmout do konce měsíce.", goal: "Nejdůležitější je pro tebe dlouhodobý nájem a spolehlivá platba." },
+    "demo-jana": { name: "Firma, která hledá kancelář", brief: "Rostoucí startup potřebuje kancelář pro 12 lidí od příštího měsíce.", goal: "Rozpočet je napjatý, ale flexibilita smlouvy je pro vás klíčová." },
+    "adam-ryba": { name: "Pozorovatel:ka", brief: "Sleduješ vyjednávání a zapisuješ si, kdy strany mluví o zájmech a kdy o pozicích.", goal: "Na konci kola dáš oběma stranám krátkou zpětnou vazbu." },
+    _default: { name: "Role dostaneš na TS", brief: "Do hry se zapojíš na místě, roli ti přidělí facilitace.", goal: "Zatím si projdi checklist a kvíz." }
+  };
+  var tappka = window.tappka || null;
+  function myKey() { return tappka && tappka.viewer ? tappka.viewer.key : null; }
+  function shownKey() { return (tappka && tappka.perspective) || myKey(); }
+  function firstNameOf(key) {
+    var people = (tappka && tappka.people) || [];
+    for (var i = 0; i < people.length; i++) if (people[i].key === key) return people[i].firstName;
+    return null;
+  }
+  function renderRole() {
+    var key = shownKey();
+    var role = ROLES[key] || ROLES._default;
+    var own = key === myKey();
+    var name = firstNameOf(key);
+    document.getElementById("role-title").textContent = own || !name ? "Tvoje role ve hře" : "Role ve hře: " + name;
+    document.getElementById("role-name").textContent = role.name;
+    document.getElementById("role-brief").textContent = role.brief;
+    document.getElementById("role-goal").textContent = role.goal;
+    // Someone else's version is read-only: nothing to fill in there.
+    document.querySelectorAll("[data-key]").forEach(function (field) { field.readOnly = !own; });
+  }
+  if (tappka && tappka.personalize) tappka.personalize();
+  window.addEventListener("tappka:perspective", renderRole);
+  renderRole();
+
+  // ---- boot ----
+  selectTab(TABS.indexOf(load("ui:tab", "kviz")) >= 0 ? load("ui:tab", "kviz") : "kviz", false);
+  renderQuiz(); renderPresets(); drawClock(); updateProgress();
+})();
+</script>
+</body>
+</html>
