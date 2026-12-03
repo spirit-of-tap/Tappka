@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { findPreparationLink, isLinkOnlyPreparation } from "./preparation-links"
+import { findBlockedClaudeLink, findPreparationLink, isBlockedClaudeUrl, isLinkOnlyPreparation } from "./preparation-links"
 
 function docWithParagraphs(...paragraphs: Array<Array<{ text: string; href?: string }>>) {
   return {
@@ -90,5 +90,50 @@ describe("findPreparationLink", () => {
     expect(isLinkOnlyPreparation(doc)).toBe(true)
     expect(isLinkOnlyPreparation(doc)).toBe(true)
     expect(findPreparationLink(doc)).toBe("https://example.com/prep")
+  })
+})
+
+describe("findBlockedClaudeLink", () => {
+  it("finds a Claude artifact behind a link mark", () => {
+    const doc = docWithParagraphs([
+      { text: "Moje příprava s kvízem a dalšími úkoly na celé setkání", href: "https://claude.ai/public/artifacts/abc" },
+    ])
+    expect(findBlockedClaudeLink(doc)).toBe("https://claude.ai/public/artifacts/abc")
+  })
+
+  it("finds bare Claude URLs typed as text, including claude.site and subdomains", () => {
+    expect(findBlockedClaudeLink(docWithParagraphs([{ text: "Viz claude.site/artifacts/xyz" }]))).toBe(
+      "https://claude.site/artifacts/xyz",
+    )
+    expect(findBlockedClaudeLink(docWithParagraphs([{ text: "Viz https://claude.site/artifacts/xyz" }]))).toBe(
+      "https://claude.site/artifacts/xyz",
+    )
+    expect(findBlockedClaudeLink(docWithParagraphs([{ text: "www.claude.ai/chat/1" }]))).toBe("https://www.claude.ai/chat/1")
+  })
+
+  it("finds a Claude link even when there is plenty of other text", () => {
+    const doc = docWithParagraphs(
+      [{ text: "Dlouhý úvod do tématu, který rozhodně přesahuje padesát znaků textu." }],
+      [{ text: "Zdroj", href: "https://claude.ai/share/123" }],
+    )
+    expect(findBlockedClaudeLink(doc)).toBe("https://claude.ai/share/123")
+  })
+
+  it("ignores lookalike domains and other links", () => {
+    for (const href of ["https://notclaude.ai/x", "https://claude.ai.evil.com/x", "https://docs.google.com/d/1"]) {
+      expect(findBlockedClaudeLink(docWithParagraphs([{ text: "odkaz", href }]))).toBeNull()
+      expect(findBlockedClaudeLink(docWithParagraphs([{ text: `Viz ${href}` }]))).toBeNull()
+    }
+    expect(findBlockedClaudeLink(null)).toBeNull()
+  })
+})
+
+describe("isBlockedClaudeUrl", () => {
+  it("matches only Claude hosts", () => {
+    expect(isBlockedClaudeUrl("https://claude.ai/public/artifacts/1")).toBe(true)
+    expect(isBlockedClaudeUrl("https://CLAUDE.AI/x")).toBe(true)
+    expect(isBlockedClaudeUrl("https://abc.claude.site/")).toBe(true)
+    expect(isBlockedClaudeUrl("https://claude.com/")).toBe(false)
+    expect(isBlockedClaudeUrl("not a url")).toBe(false)
   })
 })

@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { TS_LIMITS } from "./constants"
+import { INTERACTIVE_HTML_MAX_BYTES, PREPARATION_KINDS } from "./preparation-input"
 
 const ATTENDANCE_STATUSES = ["present", "absent", "excused", "late"] as const
 
@@ -54,7 +55,12 @@ export type SessionPatch = z.infer<typeof sessionPatchSchema>
 const contentJsonSchema = z.record(z.string(), z.unknown())
 
 // Saving publishes: there is no draft state for preparation.
-export const preparationInputSchema = z.object({ contentJson: contentJsonSchema })
+export const preparationInputSchema = z.object({
+  contentJson: contentJsonSchema,
+  kind: z.enum(PREPARATION_KINDS).default("rich"),
+  // Slack over the byte cap for multi-byte text; checkPreparationInput enforces the exact limit.
+  interactiveHtml: z.string().max(INTERACTIVE_HTML_MAX_BYTES).nullable().default(null),
+})
 
 export const reflectionInputSchema = z.object({ contentJson: contentJsonSchema })
 

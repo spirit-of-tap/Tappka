@@ -1,11 +1,21 @@
 import { NextResponse } from "next/server"
 
-import { contentTextFromJson } from "@/lib/essays/content-text"
+import { contentTextFromJson, EMPTY_DOC } from "@/lib/essays/content-text"
 import type { Json } from "@/lib/supabase/database.types"
 import { scheduleSessionSync } from "@/lib/training-sessions/calendar-sync"
+import { checkPreparationInput } from "@/lib/training-sessions/preparation-input"
 import { preparationInputSchema } from "@/lib/training-sessions/validation"
 
-import { isApiFailure, mutationFailed, parseJson, requirePreparationEditor, requireTsApiContext } from "../../_shared"
+import {
+  errorResponse,
+  isApiFailure,
+  mutationFailed,
+  parseJson,
+  requirePreparationEditor,
+  requireTsApiContext,
+} from "../../_shared"
+
+const HTTP_UNPROCESSABLE = 422
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const context = await requireTsApiContext()
@@ -14,6 +24,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (isApiFailure(session)) return session.response
   const input = await parseJson(request, preparationInputSchema)
   if (isApiFailure(input)) return input.response
+  const invalid = checkPreparationInput(input)
+  if (invalid) return errorResponse(invalid, HTTP_UNPROCESSABLE).response
 
   const { data: existing, error: existingError } = await context.supabase
     .from("training_session_preparations")
@@ -22,15 +34,22 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     .maybeSingle()
   if (existingError) return mutationFailed(existingError).response
 
-  // Saving publishes; saving an empty document means there is no preparation.
-  const contentText = contentTextFromJson(input.contentJson)
-  const publishedAt = contentText === "" ? null : (existing?.published_at ?? new Date().toISOString())
+  // Saving publishes. An interactive preparation is only its page (no text); a rich one with an
+  // empty document means there is no preparation.
+  const interactive = input.kind === "interactive"
+  const contentJson = interactive ? EMPTY_DOC : input.contentJson
+  const contentText = contentTextFromJson(contentJson)
+  const hasContent = interactive || contentText !== ""
+  const publishedAt = hasContent ? (existing?.published_at ?? new Date().toISOString()) : null
 
   const content = {
-    content_json: input.contentJson as Json,
+    content_json: contentJson as Json,
     content_text: contentText,
     published_at: publishedAt,
     updated_by_profile_id: context.profileId,
+    kind: input.kind,
+    // Saving as rich text drops the interactive page; the editor warns before that.
+    interactive_html: interactive ? (input.interactiveHtml?.trim() ?? null) : null,
   }
 
   const { error } = existing

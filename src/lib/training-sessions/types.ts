@@ -44,7 +44,7 @@ export interface TrainingSessionListItem
 }
 
 export interface TrainingSessionDetail extends TrainingSessionListItem {
-  preparation: Pick<TrainingSessionPreparation, "published_at" | "content_json" | "updated_at"> | null
+  preparation: Pick<TrainingSessionPreparation, "published_at" | "content_json" | "updated_at" | "kind" | "interactive_html"> | null
 }
 
 export const SESSION_LIST_SELECT =
@@ -57,7 +57,7 @@ export const SESSION_LIST_SELECT =
 
 export const SESSION_DETAIL_SELECT = SESSION_LIST_SELECT.replace(
   "preparation:training_session_preparations(published_at)",
-  "preparation:training_session_preparations(published_at, content_json, updated_at)",
+  "preparation:training_session_preparations(published_at, content_json, updated_at, kind, interactive_html)",
 )
 
 /** What the detail page needs to list an attachment; the storage path stays server-side. */
