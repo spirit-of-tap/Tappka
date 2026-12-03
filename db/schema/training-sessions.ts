@@ -1,5 +1,5 @@
 // Schema source of truth (drizzle-kit only; NOT imported at runtime — app uses supabase-js).
-import { pgTable, foreignKey, pgPolicy, uuid, text, integer, timestamp, index, uniqueIndex, check, jsonb, primaryKey } from "drizzle-orm/pg-core"
+import { pgTable, pgEnum, foreignKey, pgPolicy, uuid, text, integer, timestamp, index, uniqueIndex, check, jsonb, primaryKey } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 import { profiles } from "./profiles"
@@ -62,6 +62,8 @@ export const trainingSessionFacilitators = pgTable("training_session_facilitator
 	pgPolicy("Team members can remove facilitators", { as: "permissive", for: "delete", to: ["authenticated"], using: sql`training_session_id IN ${OWN_TEAM_SESSION_IDS}` }),
 ]).enableRLS()
 
+export const preparationKind = pgEnum("preparation_kind", ["rich", "interactive"])
+
 export const trainingSessionPreparations = pgTable("training_session_preparations", {
 	trainingSessionId: uuid("training_session_id").primaryKey().notNull(),
 	contentJson: jsonb("content_json").notNull(),
@@ -71,7 +73,11 @@ export const trainingSessionPreparations = pgTable("training_session_preparation
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	createdByProfileId: uuid("created_by_profile_id").notNull(),
 	updatedByProfileId: uuid("updated_by_profile_id").notNull(),
+	// "interactive" = a sandboxed HTML page (interactive_html) plus a required text summary in content_json.
+	kind: preparationKind().default("rich").notNull(),
+	interactiveHtml: text("interactive_html"),
 }, (table) => [
+	check("training_session_preparations_interactive_html_check", sql`kind = 'rich' OR (interactive_html IS NOT NULL AND octet_length(interactive_html) BETWEEN 1 AND 512000)`),
 	foreignKey({ columns: [table.trainingSessionId], foreignColumns: [trainingSessions.id], name: "training_session_preparations_session_id_fkey" }).onDelete("cascade"),
 	foreignKey({ columns: [table.createdByProfileId], foreignColumns: [profiles.id], name: "training_session_preparations_created_by_profile_id_fkey" }).onDelete("restrict"),
 	foreignKey({ columns: [table.updatedByProfileId], foreignColumns: [profiles.id], name: "training_session_preparations_updated_by_profile_id_fkey" }).onDelete("restrict"),
@@ -81,6 +87,25 @@ export const trainingSessionPreparations = pgTable("training_session_preparation
 ]).enableRLS()
 
 const PUBLISHED_PREPARATION_SESSION_IDS = sql`(SELECT training_session_id FROM training_session_preparations WHERE published_at IS NOT NULL)`
+
+// Per-person data an interactive preparation stores through its localStorage shim.
+// Private: only the owner reads or writes their row, on any device. Keyed by session
+// (not preparation) so answers survive edits to the HTML.
+export const trainingSessionPreparationState = pgTable("training_session_preparation_state", {
+	trainingSessionId: uuid("training_session_id").notNull(),
+	profileId: uuid("profile_id").notNull(),
+	data: jsonb().default({}).notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	primaryKey({ columns: [table.trainingSessionId, table.profileId], name: "training_session_preparation_state_pkey" }),
+	check("training_session_preparation_state_data_size_check", sql`pg_column_size(data) <= 131072`),
+	foreignKey({ columns: [table.trainingSessionId], foreignColumns: [trainingSessions.id], name: "training_session_preparation_state_session_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.profileId], foreignColumns: [profiles.id], name: "training_session_preparation_state_profile_id_fkey" }).onDelete("cascade"),
+	pgPolicy("Own preparation state is readable", { as: "permissive", for: "select", to: ["authenticated"], using: sql`profile_id = current_profile_id()` }),
+	pgPolicy("Own preparation state can be created", { as: "permissive", for: "insert", to: ["authenticated"], withCheck: sql`profile_id = current_profile_id() AND (training_session_id IN ${PUBLISHED_PREPARATION_SESSION_IDS} OR training_session_id IN ${OWN_TEAM_SESSION_IDS} OR is_admin())` }),
+	pgPolicy("Own preparation state can be updated", { as: "permissive", for: "update", to: ["authenticated"], using: sql`profile_id = current_profile_id()`, withCheck: sql`profile_id = current_profile_id() AND (training_session_id IN ${PUBLISHED_PREPARATION_SESSION_IDS} OR training_session_id IN ${OWN_TEAM_SESSION_IDS} OR is_admin())` }),
+	pgPolicy("Own preparation state can be deleted", { as: "permissive", for: "delete", to: ["authenticated"], using: sql`profile_id = current_profile_id()` }),
+]).enableRLS()
 
 // Supporting files for a preparation (books, articles, worksheets) — never the preparation itself.
 // Visible exactly like the preparation: everyone once published, the owning team always.

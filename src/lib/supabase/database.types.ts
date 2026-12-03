@@ -3252,12 +3252,50 @@ export type Database = {
           },
         ]
       }
+      training_session_preparation_state: {
+        Row: {
+          data: Json
+          profile_id: string
+          training_session_id: string
+          updated_at: string
+        }
+        Insert: {
+          data?: Json
+          profile_id: string
+          training_session_id: string
+          updated_at?: string
+        }
+        Update: {
+          data?: Json
+          profile_id?: string
+          training_session_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_session_preparation_state_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_session_preparation_state_session_id_fkey"
+            columns: ["training_session_id"]
+            isOneToOne: false
+            referencedRelation: "training_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       training_session_preparations: {
         Row: {
           content_json: Json
           content_text: string
           created_at: string
           created_by_profile_id: string
+          interactive_html: string | null
+          kind: Database["public"]["Enums"]["preparation_kind"]
           published_at: string | null
           training_session_id: string
           updated_at: string
@@ -3268,6 +3306,8 @@ export type Database = {
           content_text: string
           created_at?: string
           created_by_profile_id: string
+          interactive_html?: string | null
+          kind?: Database["public"]["Enums"]["preparation_kind"]
           published_at?: string | null
           training_session_id: string
           updated_at?: string
@@ -3278,6 +3318,8 @@ export type Database = {
           content_text?: string
           created_at?: string
           created_by_profile_id?: string
+          interactive_html?: string | null
+          kind?: Database["public"]["Enums"]["preparation_kind"]
           published_at?: string | null
           training_session_id?: string
           updated_at?: string
@@ -3733,7 +3775,7 @@ export type Database = {
         Returns: undefined
       }
       remove_training_session_guest: {
-        Args: { p_session_id: string; p_profile_id: string }
+        Args: { p_profile_id: string; p_session_id: string }
         Returns: number
       }
       search_training_sessions: { Args: { p_query: string }; Returns: string[] }
@@ -3773,6 +3815,7 @@ export type Database = {
         | "enneagram"
         | "belbin"
         | "other"
+      preparation_kind: "rich" | "interactive"
       profile_role: "student" | "mentor" | "coach" | "admin"
       schedule_type: "training_session" | "houston_calling"
       team_document_type: "team_contract" | "financial_policy" | "other"
@@ -3939,6 +3982,7 @@ export const Constants = {
         "belbin",
         "other",
       ],
+      preparation_kind: ["rich", "interactive"],
       profile_role: ["student", "mentor", "coach", "admin"],
       schedule_type: ["training_session", "houston_calling"],
       team_document_type: ["team_contract", "financial_policy", "other"],
