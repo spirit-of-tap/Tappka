@@ -28,6 +28,8 @@ interface ImageCropDialogProps {
   onOpenChange: (open: boolean) => void;
   imageSrc: string;
   onCropComplete: (croppedFile: File) => void;
+  /** `rect` for logos (square, corners kept); `round` for avatars. */
+  cropShape?: "round" | "rect";
 }
 
 export function ImageCropDialog({
@@ -35,6 +37,7 @@ export function ImageCropDialog({
   onOpenChange,
   imageSrc,
   onCropComplete,
+  cropShape = "round",
 }: ImageCropDialogProps) {
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -97,7 +100,7 @@ export function ImageCropDialog({
             crop={crop}
             zoom={zoom}
             aspect={1}
-            cropShape="round"
+            cropShape={cropShape}
             showGrid={false}
             onCropChange={onCropChange}
             onCropComplete={onCropAreaComplete}

@@ -35,7 +35,14 @@ export const TIME_DIRECTION_LABELS: Record<TimeDirection, string> = {
 /** Directions with fixed system tags (TS, Příprava na TS / Čtení, Esej): a tag is required. */
 export const SYSTEM_TAG_DIRECTIONS: readonly TimeDirection[] = ["training", "reading"]
 /** Directions whose tags the team creates and each person shows or hides. */
-export const TEAM_TAG_DIRECTIONS: readonly TimeDirection[] = ["practise", "project"]
+export const TEAM_TAG_DIRECTIONS: readonly TimeDirection[] = ["practise"]
+/**
+ * Projekt tags are the projects of the Projekty registry: Čas offers the projects the
+ * person is a member of, and a new name typed in the picker creates (or joins) a project.
+ */
+export const PROJECT_TAG_DIRECTION: TimeDirection = "project"
+/** Directions whose picker can create a new tag (a team tag or a project). */
+export const CREATABLE_TAG_DIRECTIONS: readonly TimeDirection[] = [...TEAM_TAG_DIRECTIONS, PROJECT_TAG_DIRECTION]
 
 /** `time_tags.system_key` of the tag the Training Session attendance trigger assigns. */
 export const TRAINING_SESSION_TAG_KEY = "training_session"
@@ -48,6 +55,8 @@ export const DEFAULT_SYSTEM_TAG_KEYS: Partial<Record<TimeDirection, string>> = {
 
 /** Where a person picks which team tags they see. */
 export const TAG_SETTINGS_URL = "/settings/cas"
+/** Where a person joins or leaves projects (they decide which Projekt tags Čas offers). */
+export const PROJECTS_URL = "/projekty"
 
 export const WEEKLY_TARGET_HOURS = 40
 export const WEEKLY_TARGET_MS = WEEKLY_TARGET_HOURS * MS_PER_HOUR
@@ -85,6 +94,7 @@ export const TIME_TRACKING_MESSAGES = {
   tagNameTaken: "Tag s tímto názvem už tým v tomhle směru má",
   tagRequired: "Vyber tag",
   tagNeedsTeam: "Tag můžeš založit, jen když jsi v týmu",
+  projectNeedsTeam: "Projekt můžeš založit, jen když jsi v týmu (projekt musí patřit pod týmovou společnost)",
   systemTagDirection: "Tagy pro Training a Reading jsou pevně dané",
   tagDirectionMismatch: "Tag patří k jinému směru",
   invalidRange: "Neplatný časový rozsah",

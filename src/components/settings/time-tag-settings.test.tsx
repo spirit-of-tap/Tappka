@@ -22,6 +22,7 @@ function tag(id: string, name: string, direction: TimeDirection, createdAt = "20
     direction,
     team_id: system ? null : "team-1",
     system_key: system ? id : null,
+    project_id: null,
     created_by_profile_id: system ? null : "p-other",
     updated_by_profile_id: system ? null : "p-other",
     created_at: createdAt,
@@ -34,6 +35,7 @@ const TAGS = [
   tag("essay", "Esej", "reading"),
   tag("fella", "Fellaship", "practise"),
   tag("cafe", "Kavárna", "practise", "2026-10-05T00:00:00Z"),
+  { ...tag("ilma", "Ilma Studio", "project"), team_id: null, project_id: "project-ilma" },
 ]
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -70,7 +72,12 @@ describe("TimeTagSettings", () => {
     expect(screen.getByRole("switch", { name: "Fellaship" })).toBeChecked()
     expect(screen.getByRole("switch", { name: /Kavárna/ })).not.toBeChecked()
     expect(screen.getByText("Nový")).toBeInTheDocument()
-    expect(screen.getByText("Tým zatím nemá žádný tag. Založíš ho při zapisování času.")).toBeInTheDocument()
+
+    // Projekt tags follow project membership: listed read-only with a link to Projekty.
+    const projects = screen.getByRole("region", { name: "Projekt" })
+    expect(within(projects).getByText("Ilma Studio")).toBeInTheDocument()
+    expect(within(projects).queryByRole("switch")).not.toBeInTheDocument()
+    expect(within(projects).getByRole("link", { name: "Spravovat projekty" })).toHaveAttribute("href", "/projekty")
 
     const fixed = screen.getByRole("region", { name: "Training a Reading" })
     expect(within(fixed).getByText("TS")).toBeInTheDocument()

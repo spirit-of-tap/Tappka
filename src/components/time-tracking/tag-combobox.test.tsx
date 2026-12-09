@@ -23,6 +23,7 @@ function tag(id: string, name: string, direction: TimeDirection, teamId: string 
     direction,
     team_id: teamId,
     system_key: teamId === null ? id : null,
+    project_id: null,
     created_by_profile_id: teamId === null ? null : "p1",
     updated_by_profile_id: teamId === null ? null : "p1",
     created_at: "2026-09-01T00:00:00Z",
@@ -34,13 +35,14 @@ const TS = { ...tag("t-ts", "TS", "training", null), system_key: "training_sessi
 const ESSAY = tag("t-essay", "Esej", "reading", null)
 const READING = { ...tag("t-reading", "Čtení", "reading", null), system_key: "reading" }
 const FELLA_PRACTISE = tag("t-fella-practise", "fellaship", "practise")
-const FELLA_PROJECT = tag("t-fella-project", "fellaship", "project")
-const HIDDEN_PROJECT = tag("t-tappka", "Tappka", "project")
+// A project the person is a member of: the catalog only holds their own projects' tags.
+const FELLA_PROJECT = { ...tag("t-fella-project", "fellaship", "project"), team_id: null, project_id: "pr-fella" }
+const HIDDEN_PRACTISE = tag("t-tappka", "Tappka", "practise")
 
 function catalog(overrides: Partial<TagCatalog> = {}): TagCatalog {
   return {
-    tags: [ESSAY, FELLA_PRACTISE, FELLA_PROJECT, HIDDEN_PROJECT, READING, TS],
-    selectedTagIds: [FELLA_PRACTISE.id, FELLA_PROJECT.id],
+    tags: [ESSAY, FELLA_PRACTISE, FELLA_PROJECT, HIDDEN_PRACTISE, READING, TS],
+    selectedTagIds: [FELLA_PRACTISE.id],
     newTagCount: 0,
     ...overrides,
   }
@@ -102,8 +104,8 @@ describe("TagCombobox", () => {
     expect(onChange).toHaveBeenCalledWith({ tagId: TS.id, newTagName: null })
   })
 
-  it("offers only shown team tags for Projekt", async () => {
-    const { user } = renderCombobox("project")
+  it("offers only shown team tags for Practise", async () => {
+    const { user } = renderCombobox("practise")
     await user.click(screen.getByRole("combobox"))
 
     expect(screen.getByRole("option", { name: "Bez tagu" })).toBeInTheDocument()
@@ -111,8 +113,16 @@ describe("TagCombobox", () => {
     expect(screen.queryByRole("option", { name: "Tappka" })).not.toBeInTheDocument()
   })
 
+  it("offers the person's projects for Projekt with a link to Projekty", async () => {
+    const { user } = renderCombobox("project")
+    await user.click(screen.getByRole("combobox"))
+
+    expect(screen.getByRole("option", { name: "fellaship" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /Připojit se k projektu/ })).toHaveAttribute("href", "/projekty")
+  })
+
   it("keeps a hidden tag listed when the entry already uses it", async () => {
-    const { user } = renderCombobox("project", HIDDEN_PROJECT.id)
+    const { user } = renderCombobox("practise", HIDDEN_PRACTISE.id)
     expect(screen.getByRole("combobox")).toHaveTextContent("Tappka")
     await user.click(screen.getByRole("combobox"))
 
@@ -131,8 +141,8 @@ describe("TagCombobox", () => {
     const { onChange, user } = renderCombobox("project")
 
     await user.click(screen.getByRole("combobox"))
-    await user.type(screen.getByLabelText("Hledat nebo vytvořit tag"), "Kavárna")
-    await user.click(screen.getByText("Nový tag „Kavárna“"))
+    await user.type(screen.getByLabelText("Hledat nebo založit projekt"), "Kavárna")
+    await user.click(screen.getByText("Nový projekt „Kavárna“"))
 
     expect(onChange).toHaveBeenLastCalledWith({ tagId: null, newTagName: "Kavárna" })
     expect(fetchMock).not.toHaveBeenCalled()
@@ -153,7 +163,7 @@ describe("TagCombobox", () => {
     const { onChange, user } = renderCombobox("project")
 
     await user.click(screen.getByRole("combobox"))
-    await user.type(screen.getByLabelText("Hledat nebo vytvořit tag"), " FELLASHIP ")
+    await user.type(screen.getByLabelText("Hledat nebo založit projekt"), " FELLASHIP ")
     await user.keyboard("{Escape}")
 
     expect(onChange).toHaveBeenLastCalledWith({ tagId: FELLA_PROJECT.id, newTagName: null })
@@ -166,21 +176,21 @@ describe("TagCombobox", () => {
     expect(trigger).toHaveTextContent("nový")
 
     await user.click(trigger)
-    expect(screen.getByLabelText("Hledat nebo vytvořit tag")).toHaveValue("Kavarna")
+    expect(screen.getByLabelText("Hledat nebo založit projekt")).toHaveValue("Kavarna")
   })
 
   it("shows a hidden team tag with the typed name instead of creating a duplicate", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ data: {} }), { status: 200 }))
-    const { onChange, user } = renderCombobox("project")
+    const { onChange, user } = renderCombobox("practise")
 
     await user.click(screen.getByRole("combobox"))
     await user.type(screen.getByLabelText("Hledat nebo vytvořit tag"), "tappka")
     expect(screen.queryByText(/Vytvořit tag/)).not.toBeInTheDocument()
     await user.click(screen.getByText("Zobrazit tag týmu „Tappka“"))
 
-    await waitFor(() => expect(onChange).toHaveBeenCalledWith({ tagId: HIDDEN_PROJECT.id, newTagName: null }))
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith({ tagId: HIDDEN_PRACTISE.id, newTagName: null }))
     expect(fetchMock).toHaveBeenCalledWith(
-      `/api/time-tags/${HIDDEN_PROJECT.id}/selection`,
+      `/api/time-tags/${HIDDEN_PRACTISE.id}/selection`,
       expect.objectContaining({ method: "PUT", body: JSON.stringify({ selected: true }) }),
     )
   })

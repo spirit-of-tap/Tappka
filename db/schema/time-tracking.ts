@@ -12,6 +12,7 @@ import { sql } from "drizzle-orm"
 import { profiles } from "./profiles"
 import { teams } from "./teams"
 import { teamActivityAttendees } from "./team-activities"
+import { projects } from "./projects"
 
 export const timeDirection = pgEnum("time_direction", ["training", "reading", "practise", "project"])
 
@@ -54,7 +55,15 @@ export const timeTags = pgTable("time_tags", {
 	/** NULL for system tags and after the creator's profile is deleted. */
 	createdByProfileId: uuid("created_by_profile_id"),
 	updatedByProfileId: uuid("updated_by_profile_id"),
+	/** Set on the one Projekt tag a project owns (created by trigger `projects_sync_time_tag`). */
+	projectId: uuid("project_id"),
 }, (table) => [
+	uniqueIndex("time_tags_project_id_key").using("btree", table.projectId.asc().nullsLast().op("uuid_ops")).where(sql`(project_id IS NOT NULL)`),
+	foreignKey({
+			columns: [table.projectId],
+			foreignColumns: [projects.id],
+			name: "time_tags_project_id_fkey"
+		}).onDelete("cascade"),
 	uniqueIndex("time_tags_team_direction_name_key").using("btree", table.teamId.asc().nullsLast().op("uuid_ops"), table.direction.asc().nullsLast().op("enum_ops"), sql`lower(btrim(${table.name}))`),
 	uniqueIndex("time_tags_system_key_key").using("btree", table.systemKey.asc().nullsLast().op("text_ops")).where(sql`(system_key IS NOT NULL)`),
 	index("time_tags_team_idx").using("btree", table.teamId.asc().nullsLast().op("uuid_ops")).where(sql`(team_id IS NOT NULL)`),
@@ -76,10 +85,12 @@ export const timeTags = pgTable("time_tags", {
 			name: "time_tags_updated_by_profile_id_fkey"
 		}).onDelete("set null"),
 	check("time_tags_name_check", sql`char_length(btrim(${table.name})) BETWEEN 1 AND 40`),
-	// System tags exist only for Training / Reading, team tags only for Practise / Projekt.
+	// System tags exist only for Training / Reading, team tags only for Practise, and every
+	// Projekt tag belongs to exactly one project (Projekty registry, shared across teams).
 	check("time_tags_scope_check", sql`(
-		(${table.teamId} IS NULL AND ${table.systemKey} IS NOT NULL AND ${table.direction} IN ('training', 'reading'))
-		OR (${table.teamId} IS NOT NULL AND ${table.systemKey} IS NULL AND ${table.direction} IN ('practise', 'project'))
+		(${table.teamId} IS NULL AND ${table.systemKey} IS NOT NULL AND ${table.projectId} IS NULL AND ${table.direction} IN ('training', 'reading'))
+		OR (${table.teamId} IS NOT NULL AND ${table.systemKey} IS NULL AND ${table.projectId} IS NULL AND ${table.direction} = 'practise')
+		OR (${table.teamId} IS NULL AND ${table.systemKey} IS NULL AND ${table.projectId} IS NOT NULL AND ${table.direction} = 'project')
 	)`),
 	pgPolicy("Team, coaches and admins can view time tags", { as: "permissive", for: "select", to: ["authenticated"], using: sql`(team_id IS NULL OR is_coach_or_admin() OR team_id = ${CURRENT_TEAM})` }),
 	pgPolicy("Team members can create team time tags", { as: "permissive", for: "insert", to: ["authenticated"], withCheck: sql`(team_id = ${CURRENT_TEAM} AND created_by_profile_id = current_profile_id())` }),

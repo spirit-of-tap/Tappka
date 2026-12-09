@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { findOrCreateProjectTag } from "@/lib/projects/mutations"
 import { serverLogger } from "@/lib/server-logger"
 import type { Insertable } from "@/lib/supabase/tables"
 import { HTTP_STATUS } from "@/lib/time-tracking/api-errors"
-import { TIME_TRACKING_MESSAGES } from "@/lib/time-tracking/constants"
+import { PROJECT_TAG_DIRECTION, TIME_TRACKING_MESSAGES } from "@/lib/time-tracking/constants"
 import { getTagCatalog, setTagSelected } from "@/lib/time-tracking/queries"
 import {
   dbErrorResponse,
@@ -34,7 +35,8 @@ export async function GET() {
 }
 
 /**
- * POST /api/time-tags — `{ name, direction }` creates a team tag (Practise / Projekt only);
+ * POST /api/time-tags — `{ name, direction }` creates a team tag (Practise) or, for Projekt,
+ * creates or joins the project of that name and returns its tag;
  * name trimmed, 1–40 chars, unique per team and direction (case-insensitive). The direction
  * is fixed for the tag's lifetime. The creator sees the new tag right away.
  */
@@ -51,6 +53,15 @@ export async function POST(request: NextRequest) {
     const parsed = createTagSchema.safeParse(body)
     if (!parsed.success) {
       return jsonError(firstIssueMessage(parsed.error), HTTP_STATUS.badRequest)
+    }
+
+    // Projekt: the name creates (or joins) a project of the Projekty registry; its tag comes back.
+    if (parsed.data.direction === PROJECT_TAG_DIRECTION) {
+      const result = await findOrCreateProjectTag(supabase, profile, parsed.data.name)
+      if (!result.ok) return jsonError(TIME_TRACKING_MESSAGES.projectNeedsTeam, HTTP_STATUS.forbidden)
+      const { data: tag, error: tagError } = await supabase.from("time_tags").select("*").eq("id", result.tagId).single()
+      if (tagError) return dbErrorResponse(tagError)
+      return NextResponse.json({ data: tag }, { status: HTTP_STATUS.created })
     }
 
     if (profile.team_id === null) {

@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest"
 import {
   findTeamTagByName,
   hasTeamTags,
+  isProjectTag,
+  isSystemTag,
   isTagRequired,
+  isTeamTag,
   listNewTeamTags,
   normalizeTagName,
   pickerTags,
@@ -25,6 +28,7 @@ function tag(
     direction,
     team_id: system ? null : "team-1",
     system_key: system ? id : null,
+    project_id: null,
     created_by_profile_id: system ? null : OTHER,
     updated_by_profile_id: system ? null : OTHER,
     created_at: "2026-10-01T10:00:00Z",
@@ -97,5 +101,25 @@ describe("findTeamTagByName", () => {
 
   it("normalizes like the DB unique index", () => {
     expect(normalizeTagName("  Fellaship ")).toBe("fellaship")
+  })
+})
+
+describe("project tags", () => {
+  const project = tag("ilma", "project", { team_id: null, project_id: "project-ilma", name: "Ilma Studio" })
+
+  it("are neither system nor team tags", () => {
+    expect(isSystemTag(project)).toBe(false)
+    expect(isTeamTag(project)).toBe(false)
+    expect(isProjectTag(project)).toBe(true)
+  })
+
+  it("are always offered for Projekt (the catalog holds only the person's projects)", () => {
+    expect(pickerTags({ tags: [project], selectedTagIds: new Set(), direction: "project" })).toEqual([project])
+  })
+
+  it("are never announced as new team tags", () => {
+    expect(
+      listNewTeamTags({ tags: [project], selectedTagIds: new Set(), reviewedAt: null, profileId: ME }),
+    ).toEqual([])
   })
 })

@@ -18,8 +18,8 @@ export interface BucketConfig {
 }
 
 export const BUCKETS = {
-  avatars: { name: "avatars", public: true }, // profile + team pictures
-  images: { name: "images", public: true }, // book covers + essay content images
+  avatars: { name: "avatars", public: true }, // profile + team pictures, project logos
+  images: { name: "images", public: true }, // book covers, essay content images, project photos
   documents: { name: "documents", public: false }, // user documents (signed URLs)
 } as const satisfies Record<string, BucketConfig>;
 
@@ -34,8 +34,10 @@ export function contextToBucket(context: StorageContext): BucketId {
   switch (context) {
     case "profile":
     case "team":
+    case "project":
       return "avatars";
     case "book":
+    case "project-image":
       return "images";
     case "personality-test":
     case "team-document":

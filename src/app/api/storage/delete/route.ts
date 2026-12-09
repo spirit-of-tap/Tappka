@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserProfile } from "@/lib/auth-helpers";
 import { deleteFile } from "@/lib/storage/service";
 import {
-  authorizeAction,
+  authorizeContextAction,
   getCurrentPictureKey,
   clearPictureRef,
 } from "@/lib/storage/authorization";
@@ -39,7 +39,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "Profil nenalezen" }, { status: 403 });
     }
 
-    const authError = authorizeAction(context, entityId, profile);
+    const authError = await authorizeContextAction(supabase, context, entityId, profile);
     if (authError) {
       return NextResponse.json({ error: authError }, { status: 403 });
     }

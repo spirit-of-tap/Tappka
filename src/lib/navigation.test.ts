@@ -87,6 +87,7 @@ describe("navigation config", () => {
         "/komunitni-kasa",
         "/ts/prehled",
         "/cteni/prehled",
+        "/projekty",
         "/cas",
       ]).toContain(m.url);
     }
@@ -139,6 +140,7 @@ describe("getHubModules", () => {
   it("returns hub cards in visit-frequency order for B cohort (rocket-model is Tuuli-only)", () => {
     expect(getHubModules(cohortB).map((m) => m.url)).toEqual([
       "/cteni/prehled",
+      "/projekty",
       "/reservations",
       HARMONOGRAM_URL,
       "/komunitni-kasa",
@@ -165,6 +167,7 @@ describe("getHubModules", () => {
   it("returns all hub cards for admin regardless of enrollment", () => {
     expect(getHubModules(admin).map((m) => m.url)).toEqual([
       "/cteni/prehled",
+      "/projekty",
       "/reservations",
       HARMONOGRAM_URL,
       "/komunitni-kasa",
@@ -183,13 +186,13 @@ describe("getHubModules", () => {
   });
 
   it("keeps only non-feature modules (incl. public reading) for non-beta users, preserving hub order", () => {
-    expect(getHubModules(null).map((m) => m.url)).toEqual(["/cteni/prehled", "/reservations", HARMONOGRAM_URL, "/komunitni-kasa", "/ts/prehled", "/cas"]);
-    expect(getHubModules(nonBeta).map((m) => m.url)).toEqual(["/cteni/prehled", "/reservations", HARMONOGRAM_URL, "/komunitni-kasa", "/ts/prehled", "/cas"]);
-    expect(getHubModules(undefined).map((m) => m.url)).toEqual(["/cteni/prehled", "/reservations", HARMONOGRAM_URL, "/komunitni-kasa", "/ts/prehled", "/cas"]);
+    expect(getHubModules(null).map((m) => m.url)).toEqual(["/cteni/prehled", "/projekty", "/reservations", HARMONOGRAM_URL, "/komunitni-kasa", "/ts/prehled", "/cas"]);
+    expect(getHubModules(nonBeta).map((m) => m.url)).toEqual(["/cteni/prehled", "/projekty", "/reservations", HARMONOGRAM_URL, "/komunitni-kasa", "/ts/prehled", "/cas"]);
+    expect(getHubModules(undefined).map((m) => m.url)).toEqual(["/cteni/prehled", "/projekty", "/reservations", HARMONOGRAM_URL, "/komunitni-kasa", "/ts/prehled", "/cas"]);
   });
 
   it("shows reading plus stable for cohort A", () => {
-    expect(getHubModules(cohortA).map((m) => m.url)).toEqual(["/cteni/prehled", "/reservations", HARMONOGRAM_URL, "/komunitni-kasa", "/ts/prehled", "/cas"]);
+    expect(getHubModules(cohortA).map((m) => m.url)).toEqual(["/cteni/prehled", "/projekty", "/reservations", HARMONOGRAM_URL, "/komunitni-kasa", "/ts/prehled", "/cas"]);
   });
 
   it("filters by canAccessFeature via cohort", () => {
@@ -221,7 +224,7 @@ describe("getHubModules", () => {
   });
 
   it("excludes Dashboard and Komunita (permanent bottom-bar tabs)", () => {
-    expect(MODULE_HUB_ORDER).toHaveLength(15);
+    expect(MODULE_HUB_ORDER).toHaveLength(16);
     expect(MODULE_HUB_ORDER).not.toContain("/");
     expect(MODULE_HUB_ORDER).not.toContain("/komunita");
   });
@@ -246,6 +249,7 @@ describe("getHubModules", () => {
   it("supports legacy boolean for backward compatibility", () => {
     expect(getHubModules(true as unknown as AccessProfile).map((m) => m.url)).toEqual([
       "/cteni/prehled",
+      "/projekty",
       "/reservations",
       HARMONOGRAM_URL,
       "/komunitni-kasa",
@@ -261,6 +265,6 @@ describe("getHubModules", () => {
       "/birth-giving",
       "/osobnostni-testy",
     ]);
-    expect(getHubModules(false as unknown as AccessProfile).map((m) => m.url)).toEqual(["/cteni/prehled", "/reservations", HARMONOGRAM_URL, "/komunitni-kasa", "/ts/prehled", "/cas"]);
+    expect(getHubModules(false as unknown as AccessProfile).map((m) => m.url)).toEqual(["/cteni/prehled", "/projekty", "/reservations", HARMONOGRAM_URL, "/komunitni-kasa", "/ts/prehled", "/cas"]);
   });
 });

@@ -39,6 +39,32 @@ export function authorizeAction(
   return "Neplatný kontext";
 }
 
+const PROJECT_FORBIDDEN_MESSAGE = "Logo a fotky projektu může měnit jen člověk z projektu, kouč:ka nebo admin";
+
+/**
+ * `authorizeAction` plus contexts that need the database: a project's logo and photos may be
+ * changed by the project's members, coaches and admins (the same rule as the `projects` update
+ * policy).
+ */
+export async function authorizeContextAction(
+  supabase: SupabaseClient<Database>,
+  context: StorageContext,
+  entityId: string,
+  profile: AuthProfile,
+): Promise<string | null> {
+  if (context !== "project" && context !== "project-image") return authorizeAction(context, entityId, profile);
+  if (profile.role === "admin" || profile.role === "coach") return null;
+
+  const { data, error } = await supabase
+    .from("project_members")
+    .select("project_id")
+    .eq("project_id", entityId)
+    .eq("profile_id", profile.id)
+    .maybeSingle();
+  if (error || !data) return PROJECT_FORBIDDEN_MESSAGE;
+  return null;
+}
+
 export async function getCurrentPictureKey(
   supabase: SupabaseClient<Database>,
   context: StorageContext,
@@ -60,6 +86,11 @@ export async function getCurrentPictureKey(
       .eq("id", entityId)
       .single();
     return data?.picture ?? null;
+  }
+
+  if (context === "project") {
+    const { data } = await supabase.from("projects").select("logo").eq("id", entityId).single();
+    return data?.logo ?? null;
   }
 
   return null;
@@ -85,6 +116,12 @@ export async function clearPictureRef(
       .update({ picture: null })
       .eq("id", entityId);
     if (error) return { error: "Nepodařilo se odstranit obrázek z databáze" };
+    return {};
+  }
+
+  if (context === "project") {
+    const { error } = await supabase.from("projects").update({ logo: null }).eq("id", entityId);
+    if (error) return { error: "Nepodařilo se odstranit logo projektu" };
     return {};
   }
 
@@ -116,6 +153,12 @@ export async function setPictureRef(
       .update({ picture: key })
       .eq("id", entityId);
     if (error) return { error: "Nepodařilo se aktualizovat obrázek týmu" };
+    return {};
+  }
+
+  if (context === "project") {
+    const { error } = await supabase.from("projects").update({ logo: key }).eq("id", entityId);
+    if (error) return { error: "Nepodařilo se uložit logo projektu" };
     return {};
   }
 

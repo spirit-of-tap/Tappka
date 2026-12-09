@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { Users, BookOpen, Sparkles, Pin, UserRound, Gift } from 'lucide-react';
+import { Users, BookOpen, Sparkles, Pin, UserRound, Gift, FolderKanban } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getProfileById, getTeamPictureUrl } from '@/lib/komunita/queries';
 import { getCurrentUserProfile } from '@/lib/auth-helpers';
@@ -9,6 +9,8 @@ import { countCustomerMeetings } from '@/lib/customer-meetings/queries';
 import { countIndividualCoachingSessions } from '@/lib/individual-coaching-sessions/queries';
 import { countProfileBirthGivingParticipations, listProfileBirthGivingHistory } from '@/lib/birth-giving/queries';
 import { pluralizeCz } from '@/lib/utils/pluralize-cz';
+import { listProfileProjects } from '@/lib/projects/queries';
+import { ProfileProjects } from '@/components/projects/profile-projects';
 import { ProfilePictureSection } from '@/components/komunita/profile-picture-section';
 import { ProfilePicture } from '@/components/profile-picture';
 import { EssayVoteButton } from '@/components/essays/essay-vote-button';
@@ -64,13 +66,14 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
     toAccessProfile(profile),
   );
 
-  const [essays, stats, meetingCount, coachingSessionCount, birthGivingHistory, birthGivingCount] = await Promise.all([
+  const [essays, stats, meetingCount, coachingSessionCount, birthGivingHistory, birthGivingCount, projects] = await Promise.all([
     getAllEssays(supabase, { authorProfileId: id, sort: 'best' }),
     getUserBookPointsStats(supabase, id),
     visibleStats.customerMeetings ? countCustomerMeetings(supabase, id).catch(() => 0) : 0,
     visibleStats.coachingSessions ? countIndividualCoachingSessions(supabase, id).catch(() => 0) : 0,
     visibleStats.birthGiving ? listProfileBirthGivingHistory(supabase, id).catch(() => []) : [],
     visibleStats.birthGiving ? countProfileBirthGivingParticipations(supabase, id).catch(() => 0) : 0,
+    listProfileProjects(supabase, id).catch(() => []),
   ]);
 
   const votedIds = new Set<string>();
@@ -95,7 +98,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
   const teamPictureUrl = profile.team ? getTeamPictureUrl(supabase, profile.team) : null;
   const teamColor = profile.team?.color ?? null;
   const activeTab =
-    tab === 'eseje' || (tab === 'birth-giving' && visibleStats.birthGiving) ? tab : 'prehled';
+    tab === 'eseje' || tab === 'projekty' || (tab === 'birth-giving' && visibleStats.birthGiving) ? tab : 'prehled';
 
   const statItems = [
     { key: 'points', value: formatPoints(stats.approved_points), label: pointsLabel(stats.approved_points) },
@@ -201,6 +204,11 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
               <UserRound />
               Přehled
             </TabsTrigger>
+            <TabsTrigger value="projekty">
+              <FolderKanban />
+              Projekty
+              <TabsTriggerCount count={projects.length} />
+            </TabsTrigger>
             <TabsTrigger value="eseje">
               <BookOpen />
               Eseje
@@ -238,6 +246,11 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
                 autoOpenEdit={isOwnProfile && upravit === 'kontakt'}
               />
             </div>
+          </TabsContent>
+
+          {/* Projects */}
+          <TabsContent value="projekty" className="mt-4 min-w-0">
+            <ProfileProjects projects={projects} isOwnProfile={isOwnProfile} />
           </TabsContent>
 
           {/* Essays */}

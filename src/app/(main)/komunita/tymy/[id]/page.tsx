@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { Building2, ChartColumn, ExternalLink, Globe, Instagram, Linkedin, Users } from 'lucide-react';
+import { Building2, ChartColumn, ExternalLink, FolderKanban, Globe, Instagram, Linkedin, Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import {
   getFormerTeamMembers,
@@ -10,7 +10,9 @@ import {
 } from '@/lib/komunita/queries';
 import { getSessionProfile } from '@/lib/auth/session';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger, TabsTriggerCount } from '@/components/ui/tabs';
+import { ProjectCard } from '@/components/projects/project-card';
+import { listTeamProjects } from '@/lib/projects/queries';
 import { UserCard } from '@/components/komunita/user-card';
 import { TeamMemberAdminActions } from '@/components/komunita/team-member-admin-actions';
 import { PageBack } from '@/components/ui/page-back';
@@ -48,13 +50,14 @@ export default async function TeamPage({ params }: PageProps) {
   const { id } = await params;
   const supabase = await createClient();
 
-  const [team, bookStats, meetingStats, coachingStats, formerMembers, sessionProfile] = await Promise.all([
+  const [team, bookStats, meetingStats, coachingStats, formerMembers, sessionProfile, projects] = await Promise.all([
     getTeamById(supabase, id),
     getTeamBookPointsStats(supabase, id).catch(() => []),
     getTeamCustomerMeetingsStats(id).catch(() => []),
     getTeamCoachingSessionStats(id).catch(() => []),
     getFormerTeamMembers(supabase, id).catch(() => []),
     getSessionProfile().catch(() => null),
+    listTeamProjects(supabase, id).catch(() => []),
   ]);
 
   if (!team) {
@@ -209,6 +212,11 @@ export default async function TeamPage({ params }: PageProps) {
               <Users />
               Členové
             </TabsTrigger>
+            <TabsTrigger value="projekty">
+              <FolderKanban />
+              Projekty
+              <TabsTriggerCount count={projects.length} />
+            </TabsTrigger>
             <TabsTrigger value="statistiky">
               <ChartColumn />
               Statistiky
@@ -350,6 +358,23 @@ export default async function TeamPage({ params }: PageProps) {
           </p>
         </div>
       )}
+        </TabsContent>
+
+        <TabsContent value="projekty" className="mt-4 space-y-3">
+          <p className="text-sm text-muted-foreground">Projekty, které účetně spadají pod tým {team.name}.</p>
+          {projects.length === 0 ? (
+            <p className="rounded-2xl border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
+              Pod týmem zatím není žádný projekt.
+            </p>
+          ) : (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {projects.map((project) => (
+                <li key={project.id}>
+                  <ProjectCard project={project} />
+                </li>
+              ))}
+            </ul>
+          )}
         </TabsContent>
 
         <TabsContent value="statistiky" className="mt-4">

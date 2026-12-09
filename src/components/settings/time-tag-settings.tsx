@@ -1,7 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { Check, Pencil, Tags, X } from "lucide-react"
+import Link from "next/link"
+import { Check, FolderKanban, Pencil, Tags, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -12,12 +13,14 @@ import { Switch } from "@/components/ui/switch"
 import { TAGS_ENDPOINT, TAGS_REVIEW_ENDPOINT, tagSelectionEndpoint } from "@/components/time-tracking/tag-combobox"
 import {
   SYSTEM_TAG_DIRECTIONS,
+  PROJECT_TAG_DIRECTION,
+  PROJECTS_URL,
   TAG_NAME_MAX_LENGTH,
   TEAM_TAG_DIRECTIONS,
   TIME_DIRECTIONS,
   TIME_TRACKING_MESSAGES,
 } from "@/lib/time-tracking/constants"
-import { isSystemTag, listNewTeamTags } from "@/lib/time-tracking/tag-catalog"
+import { isProjectTag, isSystemTag, isTeamTag, listNewTeamTags } from "@/lib/time-tracking/tag-catalog"
 import type { TimeTag } from "@/lib/time-tracking/types"
 import { cn } from "@/lib/utils"
 
@@ -49,6 +52,7 @@ export interface TimeTagSettingsProps {
 
 const TEAM_SECTIONS = TIME_DIRECTIONS.filter((direction) => TEAM_TAG_DIRECTIONS.includes(direction.value))
 const SYSTEM_SECTIONS = TIME_DIRECTIONS.filter((direction) => SYSTEM_TAG_DIRECTIONS.includes(direction.value))
+const PROJECT_SECTION = TIME_DIRECTIONS.find((direction) => direction.value === PROJECT_TAG_DIRECTION)
 
 export function TimeTagSettings({
   tags,
@@ -145,13 +149,15 @@ export function TimeTagSettings({
     }
   }
 
+  const projectTags = tags.filter(isProjectTag)
+
   return (
     <div className="space-y-6">
       {hasTeam ? (
         TEAM_SECTIONS.map((direction) => {
           // New tags first so they are easy to spot, then by name.
           const directionTags = tags
-            .filter((tag) => !isSystemTag(tag) && tag.direction === direction.value)
+            .filter((tag) => isTeamTag(tag) && tag.direction === direction.value)
             .sort((a, b) => Number(newTagIds.has(b.id)) - Number(newTagIds.has(a.id)))
           return (
             <section key={direction.value} className="space-y-2" aria-labelledby={`tags-${direction.value}`}>
@@ -246,10 +252,39 @@ export function TimeTagSettings({
           </EmptyMedia>
           <EmptyHeader>
             <EmptyTitle>Nejsi v žádném týmu</EmptyTitle>
-            <EmptyDescription>Týmové tagy pro Practise a Projekt uvidíš, až budeš v týmu.</EmptyDescription>
+            <EmptyDescription>Týmové tagy pro Practise uvidíš, až budeš v týmu.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
+
+      <section className="space-y-2" aria-labelledby="tags-project">
+        <h2 id="tags-project" className="flex items-center gap-2 text-sm font-semibold">
+          <span aria-hidden className={cn("size-2 rounded-full", PROJECT_SECTION?.dotClass)} />
+          {PROJECT_SECTION?.label}
+        </h2>
+        <div className="space-y-3 rounded-xl border bg-card px-4 py-3">
+          {projectTags.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {projectTags.map((tag) => (
+                <Badge key={tag.id} variant="outline">
+                  {tag.name}
+                </Badge>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Zatím nejsi v žádném projektu.</p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Čas ti nabízí projekty, ve kterých jsi. Připojit se k projektu nebo z něj odejít můžeš v Projektech.
+          </p>
+          <Button asChild variant="outline" size="sm">
+            <Link href={PROJECTS_URL}>
+              <FolderKanban aria-hidden />
+              Spravovat projekty
+            </Link>
+          </Button>
+        </div>
+      </section>
 
       <section className="space-y-2" aria-labelledby="tags-fixed">
         <h2 id="tags-fixed" className="text-sm font-semibold">

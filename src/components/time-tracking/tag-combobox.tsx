@@ -2,11 +2,13 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { Check, ChevronsUpDown, Eye, Plus, Sparkles, Tag, X } from "lucide-react"
+import { Check, ChevronsUpDown, Eye, FolderKanban, Plus, Sparkles, Tag, X } from "lucide-react"
 import { toast } from "sonner"
 
 import {
   DEFAULT_SYSTEM_TAG_KEYS,
+  PROJECT_TAG_DIRECTION,
+  PROJECTS_URL,
   TAG_NAME_MAX_LENGTH,
   TAG_SETTINGS_URL,
   TIME_DIRECTION_LABELS,
@@ -235,6 +237,8 @@ export function TagCombobox({
     canCreateTags && trimmedQuery !== "" && matchingTeamTag === undefined && trimmedQuery !== value.newTagName
   const newTagCount = canCreateTags ? (catalog?.newTagCount ?? 0) : 0
   const isDisabled = disabled || direction === null
+  // Projekt "tags" are projects: a new name creates (or joins) a project on save.
+  const isProject = direction === PROJECT_TAG_DIRECTION
 
   const triggerButton = (
     <Button
@@ -275,11 +279,15 @@ export function TagCombobox({
           value={query}
           onValueChange={setQuery}
           placeholder={
-            canCreateTags
-              ? `Hledat nebo vytvořit tag pro ${direction ? TIME_DIRECTION_LABELS[direction] : "směr"}`
-              : "Hledat tag"
+            isProject
+              ? "Hledat nebo založit projekt"
+              : canCreateTags
+                ? `Hledat nebo vytvořit tag pro ${direction ? TIME_DIRECTION_LABELS[direction] : "směr"}`
+                : "Hledat tag"
           }
-          aria-label={canCreateTags ? "Hledat nebo vytvořit tag" : "Hledat tag"}
+          aria-label={
+            isProject ? "Hledat nebo založit projekt" : canCreateTags ? "Hledat nebo vytvořit tag" : "Hledat tag"
+          }
           maxLength={TAG_NAME_MAX_LENGTH}
         />
         <CommandList>
@@ -290,7 +298,7 @@ export function TagCombobox({
             </div>
           ) : (
             <>
-              {!canCreate && hiddenMatch === undefined && <CommandEmpty>Žádný tag</CommandEmpty>}
+              {!canCreate && hiddenMatch === undefined && <CommandEmpty>{isProject ? "Žádný projekt" : "Žádný tag"}</CommandEmpty>}
               <CommandGroup>
                 {!required && (
                   <CommandItem value={NO_TAG_VALUE} keywords={[NO_TAG_LABEL]} onSelect={() => selectTag(null)}>
@@ -339,7 +347,9 @@ export function TagCombobox({
                     onSelect={() => selectDraft(trimmedQuery)}
                   >
                     <Plus className="size-4" aria-hidden />
-                    <span className="truncate">Nový tag „{trimmedQuery}“</span>
+                    <span className="truncate">
+                      {isProject ? `Nový projekt „${trimmedQuery}“` : `Nový tag „${trimmedQuery}“`}
+                    </span>
                   </CommandItem>
                 )}
               </CommandGroup>
@@ -347,6 +357,18 @@ export function TagCombobox({
           )}
         </CommandList>
       </Command>
+      {isProject && (
+        <div className="flex items-center gap-2 border-t px-3 py-2 text-sm">
+          <Link
+            href={PROJECTS_URL}
+            className="flex min-w-0 flex-1 items-center gap-2 font-medium text-primary hover:underline focus-ring rounded-sm"
+            onClick={() => setOpen(false)}
+          >
+            <FolderKanban className="size-4 shrink-0" aria-hidden />
+            <span className="truncate">Připojit se k projektu nebo spravovat projekty</span>
+          </Link>
+        </div>
+      )}
       {newTagCount > 0 && (
         <div className="flex items-center gap-2 border-t px-3 py-2 text-sm">
           <Link

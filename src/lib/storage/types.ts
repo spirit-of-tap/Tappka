@@ -5,6 +5,8 @@
 export type StorageContext =
   | "profile"
   | "team"
+  | "project"
+  | "project-image"
   | "book"
   | "personality-test"
   | "team-document";

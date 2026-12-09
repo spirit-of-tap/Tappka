@@ -32,6 +32,7 @@ const READING_TAG: TimeTag = {
   direction: "reading",
   team_id: null,
   system_key: "reading",
+  project_id: null,
   created_by_profile_id: null,
   updated_by_profile_id: null,
   created_at: "2026-09-01T00:00:00Z",

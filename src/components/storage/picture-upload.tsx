@@ -24,6 +24,8 @@ interface PictureUploadProps {
   onUploadComplete?: () => void;
   onDelete?: () => void;
   className?: string;
+  /** `rect` for logos (square crop); `round` (default) for profile and team pictures. */
+  cropShape?: 'round' | 'rect';
 }
 
 export function PictureUpload({
@@ -33,6 +35,7 @@ export function PictureUpload({
   onUploadComplete,
   onDelete,
   className,
+  cropShape = 'round',
 }: PictureUploadProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -182,6 +185,7 @@ export function PictureUpload({
     <div className={cn('space-y-4', className)}>
       <div className="flex gap-2 justify-center">
         <Button
+          type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={isUploading || isDeleting}
           variant="outline"
@@ -201,6 +205,7 @@ export function PictureUpload({
 
         {currentPictureKey && (
           <Button
+            type="button"
             onClick={handleDelete}
             disabled={isUploading || isDeleting}
             variant="outline"
@@ -242,6 +247,7 @@ export function PictureUpload({
           }}
           imageSrc={rawImageSrc}
           onCropComplete={handleCropComplete}
+          cropShape={cropShape}
         />
       )}
     </div>

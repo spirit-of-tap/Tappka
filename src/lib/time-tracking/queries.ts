@@ -122,17 +122,37 @@ export async function listTeamMemberEntries(
   return { members, entries }
 }
 
+export interface TagScope {
+  /** The team whose Practise tags are included (system tags always are). */
+  teamId: string | null
+  /** Projects whose Projekt tags are included. */
+  projectIds?: readonly string[]
+  /** Further tags by id (e.g. the project tags a team's entries use, for reporting). */
+  tagIds?: readonly string[]
+}
+
 /**
- * Tags usable by a member of `teamId`: system tags plus the team's tags, ordered by name.
- * Filtered explicitly because coaches and admins can read every team's tags (RLS).
+ * System tags plus the scope's team and project tags, ordered by name. Filtered explicitly
+ * because everyone can read every project tag and coaches / admins every team's tags (RLS).
  */
-export async function listTags(supabase: Client, teamId: string | null): Promise<TimeTag[]> {
-  let query = supabase.from("time_tags").select("*")
-  query = teamId === null ? query.is("team_id", null) : query.or(`team_id.is.null,team_id.eq.${teamId}`)
-  const { data, error } = await query.order("name", { ascending: true })
+export async function listTags(supabase: Client, scope: TagScope): Promise<TimeTag[]> {
+  const filters = ["system_key.not.is.null"]
+  if (scope.teamId !== null) filters.push(`team_id.eq.${scope.teamId}`)
+  if (scope.projectIds && scope.projectIds.length > 0) filters.push(`project_id.in.(${scope.projectIds.join(",")})`)
+  if (scope.tagIds && scope.tagIds.length > 0) filters.push(`id.in.(${scope.tagIds.join(",")})`)
+
+  const { data, error } = await supabase.from("time_tags").select("*").or(filters.join(",")).order("name", { ascending: true })
 
   if (error) throw error
   return data ?? []
+}
+
+/** Ids of the projects the profile is a member of. */
+export async function listMemberProjectIds(supabase: Client, profileId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("project_members").select("project_id").eq("profile_id", profileId)
+
+  if (error) throw error
+  return (data ?? []).map((row) => row.project_id)
 }
 
 /** Ids of the team tags the profile chose to see. */
@@ -164,21 +184,43 @@ export async function getTagCatalog(
   supabase: Client,
   profile: { id: string; team_id: string | null },
 ): Promise<TagCatalogWithReview> {
-  const [tags, selectedTagIds, reviewedAt] = await Promise.all([
-    listTags(supabase, profile.team_id),
+  const [projectIds, selectedTagIds, reviewedAt] = await Promise.all([
+    listMemberProjectIds(supabase, profile.id),
     listSelectedTagIds(supabase, profile.id),
     getTagsReviewedAt(supabase, profile.id),
   ])
+  const tags = await listTags(supabase, { teamId: profile.team_id, projectIds })
   const newTags = listNewTeamTags({ tags, selectedTagIds: new Set(selectedTagIds), reviewedAt, profileId: profile.id })
   return { tags, selectedTagIds, newTagCount: newTags.length, reviewedAt }
 }
 
-/** True when `tagId` is a system tag or a tag of `teamId`. */
-export async function isUsableTag(supabase: Client, teamId: string | null, tagId: string): Promise<boolean> {
-  const { data, error } = await supabase.from("time_tags").select("team_id").eq("id", tagId).maybeSingle()
+/** True when `tagId` is a system tag, a Practise tag of the profile's team or the tag of one of its projects. */
+export async function isUsableTag(
+  supabase: Client,
+  profile: { id: string; team_id: string | null },
+  tagId: string,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("time_tags")
+    .select("team_id, system_key, project_id")
+    .eq("id", tagId)
+    .maybeSingle()
 
   if (error) throw error
-  return data !== null && (data.team_id === null || data.team_id === teamId)
+  if (data === null) return false
+  if (data.system_key !== null) return true
+  if (data.team_id !== null) return data.team_id === profile.team_id
+  if (data.project_id === null) return false
+
+  const { data: membership, error: membershipError } = await supabase
+    .from("project_members")
+    .select("project_id")
+    .eq("project_id", data.project_id)
+    .eq("profile_id", profile.id)
+    .maybeSingle()
+
+  if (membershipError) throw membershipError
+  return membership !== null
 }
 
 /** PostgREST / Postgres code for a unique violation (two people creating the same tag at once). */

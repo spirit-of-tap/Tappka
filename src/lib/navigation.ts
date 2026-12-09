@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CalendarRange,
   Files,
+  FolderKanban,
   Gift,
   GraduationCap,
   Handshake,
@@ -53,6 +54,7 @@ export const NAV_MODULES: NavModule[] = [
   { title: "Koučování", url: "/koucovani", group: "individual", icon: GraduationCap, feature: "coaching", description: "Evidence koučovacích sezení." },
   { title: "Týmová reflexe", url: "/tymova-reflexe", group: "team", icon: NotebookPen, feature: "teamReflection", description: "Reflexe týmové spolupráce a ročníková hodnocení." },
   { title: "Týmový deník", url: "/tymovy-denik", group: "team", icon: Activity, feature: "teamDiary", description: "Denní zápisy a přehled týmových aktivit." },
+  { title: "Projekty", url: "/projekty", group: "individual", icon: FolderKanban, description: "Registr projektů: tvoje role, výnos, hodiny z Času a reflexe." },
   { title: "Čas", url: "/cas", group: "individual", icon: Timer, description: "Časomíra a přehled času ve směrech Training / Reading / Practise / Projekt." },
   { title: "Training sessions", url: "/ts/prehled", group: "team", icon: Presentation, description: "Tréninkové sessions týmů, příprava, docházka a reflexe." },
   { title: "Rocket Model", url: "/rocket-model", group: "team", icon: Rocket, feature: "rocketModel", description: "Osobní a týmové hodnocení podle Rocket Modelu." },
@@ -69,6 +71,7 @@ export const NAV_MODULES: NavModule[] = [
  *  Deliberately excludes Dashboard and Komunita (permanent bottom-bar tabs). */
 export const MODULE_HUB_ORDER: string[] = [
   "/cteni/prehled",
+  "/projekty",
   "/reservations",
   HARMONOGRAM_URL,
   "/komunitni-kasa",

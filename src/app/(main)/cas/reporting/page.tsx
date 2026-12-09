@@ -73,10 +73,12 @@ export default async function CasReportingPage({ searchParams }: CasReportingPag
     )
   }
 
-  const [{ members, entries }, tags] = await Promise.all([
-    listTeamMemberEntries(supabase, team.id, instants),
-    listTags(supabase, team.id),
-  ])
+  const { members, entries } = await listTeamMemberEntries(supabase, team.id, instants)
+  // Projekt tags belong to projects, not teams: include the ones the team's entries use.
+  const projectTagIds = [
+    ...new Set(entries.flatMap((entry) => (entry.tag?.direction === "project" ? [entry.tag.id] : []))),
+  ]
+  const tags = await listTags(supabase, { teamId: team.id, tagIds: projectTagIds })
 
   return (
     <PageShell size="full">

@@ -241,8 +241,7 @@ describe("time_tags invariants", () => {
       await client.query("rollback to savepoint dup");
       expect(code).toBe(UNIQUE_VIOLATION);
 
-      // Same name is fine under another direction and in another team.
-      await expect(insertTeamTag(client, teamA, me.profileId, "project", "fellaship")).resolves.toBeTruthy();
+      // Same name is fine in another team.
       await expect(insertTeamTag(client, teamB, other.profileId, "practise", "fellaship")).resolves.toBeTruthy();
     });
   });
@@ -257,10 +256,16 @@ describe("time_tags invariants", () => {
     });
   });
 
-  it("allows team tags only for Practise / Projekt and system tags only for Training / Reading", async () => {
+  it("allows team tags only for Practise and system tags only for Training / Reading", async () => {
     await withRollback(async (client) => {
       const teamId = await seedTeam(client, "BASED");
       const me = await seedMember(client, { teamId });
+
+      // Projekt tags belong to a project (Projekty registry), never to a team.
+      await client.query("savepoint team_project");
+      const teamProject = await errorCode(insertTeamTag(client, teamId, me.profileId, "project", "Tappka"));
+      await client.query("rollback to savepoint team_project");
+      expect(teamProject).toBe(CHECK_VIOLATION);
 
       await client.query("savepoint team_reading");
       const teamReading = await errorCode(insertTeamTag(client, teamId, me.profileId, "reading", "Kniha"));
@@ -285,7 +290,14 @@ describe("time_tags invariants", () => {
     await withRollback(async (client) => {
       const teamId = await seedTeam(client, "BASED");
       const me = await seedMember(client, { teamId });
-      const tagId = await insertTeamTag(client, teamId, me.profileId, "project", "Tappka");
+      const { rows: projectRows } = await client.query(
+        `insert into public.projects (name, accounting_team_id, created_by_profile_id) values ('Tappka', $1, $2) returning id`,
+        [teamId, me.profileId],
+      );
+      const { rows: tagRows } = await client.query(`select id from public.time_tags where project_id = $1`, [
+        projectRows[0].id,
+      ]);
+      const tagId = tagRows[0].id as string;
       const entryId = await insertClosedEntry(client, me.profileId, "2026-09-21T08:00:00Z", "2026-09-21T09:00:00Z", {
         direction: "project",
         tagId,
@@ -323,7 +335,8 @@ describe("time_tags invariants", () => {
       await client.query("rollback to savepoint move");
       expect(updateCode).toBe(FOREIGN_KEY_VIOLATION);
 
-      // ... and so is moving a used team tag to another direction.
+      // ... and so is moving a used team tag to another direction (a team tag can only
+      // be Practise, so the scope check rejects it before the FK would).
       const practiseTag = await insertTeamTag(client, teamId, me.profileId, "practise", "fellaship");
       await insertClosedEntry(client, me.profileId, "2026-09-21T12:00:00Z", "2026-09-21T13:00:00Z", {
         direction: "practise",
@@ -334,7 +347,7 @@ describe("time_tags invariants", () => {
         client.query(`update public.time_tags set direction = 'project' where id = $1`, [practiseTag]),
       );
       await client.query("rollback to savepoint retag");
-      expect(tagCode).toBe(FOREIGN_KEY_VIOLATION);
+      expect(tagCode).toBe(CHECK_VIOLATION);
 
       // Changing direction together with dropping the tag is fine.
       await expect(
@@ -476,10 +489,10 @@ describe("time_entries RLS", () => {
       const me = await seedMember(client, { teamId: teamA });
 
       await asClaims(client, { sub: me.authUserId });
-      await expect(insertTeamTag(client, teamA, me.profileId, "project", "Tappka")).resolves.toBeTruthy();
+      await expect(insertTeamTag(client, teamA, me.profileId, "practise", "Tappka")).resolves.toBeTruthy();
 
       await client.query("savepoint foreign_team");
-      const code = await errorCode(insertTeamTag(client, teamB, me.profileId, "project", "Tappka"));
+      const code = await errorCode(insertTeamTag(client, teamB, me.profileId, "practise", "Tappka"));
       await client.query("rollback to savepoint foreign_team");
       expect(code).toBe(INSUFFICIENT_PRIVILEGE);
     });

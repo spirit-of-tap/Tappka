@@ -1604,6 +1604,248 @@ export type Database = {
           },
         ]
       }
+      project_images: {
+        Row: {
+          created_at: string
+          created_by_profile_id: string | null
+          height: number | null
+          id: string
+          project_id: string
+          storage_key: string
+          width: number | null
+        }
+        Insert: {
+          created_at?: string
+          created_by_profile_id?: string | null
+          height?: number | null
+          id?: string
+          project_id: string
+          storage_key: string
+          width?: number | null
+        }
+        Update: {
+          created_at?: string
+          created_by_profile_id?: string | null
+          height?: number | null
+          id?: string
+          project_id?: string
+          storage_key?: string
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_images_created_by_profile_id_fkey"
+            columns: ["created_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_images_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_member_reflections: {
+        Row: {
+          atp: string | null
+          created_at: string
+          peer_feedback: string | null
+          profile_id: string
+          project_id: string
+          self_evaluation: string | null
+          updated_at: string
+        }
+        Insert: {
+          atp?: string | null
+          created_at?: string
+          peer_feedback?: string | null
+          profile_id: string
+          project_id: string
+          self_evaluation?: string | null
+          updated_at?: string
+        }
+        Update: {
+          atp?: string | null
+          created_at?: string
+          peer_feedback?: string | null
+          profile_id?: string
+          project_id?: string
+          self_evaluation?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_member_reflections_member_fkey"
+            columns: ["project_id", "profile_id"]
+            isOneToOne: true
+            referencedRelation: "project_members"
+            referencedColumns: ["project_id", "profile_id"]
+          },
+        ]
+      }
+      project_member_shares: {
+        Row: {
+          created_at: string
+          profile_id: string
+          project_id: string
+          share_czk: number | null
+          share_percent: number | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          profile_id: string
+          project_id: string
+          share_czk?: number | null
+          share_percent?: number | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          profile_id?: string
+          project_id?: string
+          share_czk?: number | null
+          share_percent?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_member_shares_member_fkey"
+            columns: ["project_id", "profile_id"]
+            isOneToOne: true
+            referencedRelation: "project_members"
+            referencedColumns: ["project_id", "profile_id"]
+          },
+        ]
+      }
+      project_members: {
+        Row: {
+          created_at: string
+          profile_id: string
+          project_id: string
+          role: string | null
+          role_description: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          profile_id: string
+          project_id: string
+          role?: string | null
+          role_description?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          profile_id?: string
+          project_id?: string
+          role?: string | null
+          role_description?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_members_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_members_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          accounting_team_id: string
+          created_at: string
+          created_by_profile_id: string | null
+          description: string | null
+          ended_on: string | null
+          facebook_url: string | null
+          id: string
+          instagram_url: string | null
+          linkedin_url: string | null
+          logo: string | null
+          name: string
+          revenue_czk: number | null
+          started_on: string | null
+          tiktok_url: string | null
+          updated_at: string
+          updated_by_profile_id: string | null
+          website_url: string | null
+        }
+        Insert: {
+          accounting_team_id: string
+          created_at?: string
+          created_by_profile_id?: string | null
+          description?: string | null
+          ended_on?: string | null
+          facebook_url?: string | null
+          id?: string
+          instagram_url?: string | null
+          linkedin_url?: string | null
+          logo?: string | null
+          name: string
+          revenue_czk?: number | null
+          started_on?: string | null
+          tiktok_url?: string | null
+          updated_at?: string
+          updated_by_profile_id?: string | null
+          website_url?: string | null
+        }
+        Update: {
+          accounting_team_id?: string
+          created_at?: string
+          created_by_profile_id?: string | null
+          description?: string | null
+          ended_on?: string | null
+          facebook_url?: string | null
+          id?: string
+          instagram_url?: string | null
+          linkedin_url?: string | null
+          logo?: string | null
+          name?: string
+          revenue_czk?: number | null
+          started_on?: string | null
+          tiktok_url?: string | null
+          updated_at?: string
+          updated_by_profile_id?: string | null
+          website_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projects_accounting_team_id_fkey"
+            columns: ["accounting_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_created_by_profile_id_fkey"
+            columns: ["created_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_updated_by_profile_id_fkey"
+            columns: ["updated_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recurring_schedules: {
         Row: {
           created_at: string
@@ -2886,6 +3128,7 @@ export type Database = {
           direction: Database["public"]["Enums"]["time_direction"]
           id: string
           name: string
+          project_id: string | null
           system_key: string | null
           team_id: string | null
           updated_at: string
@@ -2897,6 +3140,7 @@ export type Database = {
           direction: Database["public"]["Enums"]["time_direction"]
           id?: string
           name: string
+          project_id?: string | null
           system_key?: string | null
           team_id?: string | null
           updated_at?: string
@@ -2908,6 +3152,7 @@ export type Database = {
           direction?: Database["public"]["Enums"]["time_direction"]
           id?: string
           name?: string
+          project_id?: string | null
           system_key?: string | null
           team_id?: string | null
           updated_at?: string
@@ -2919,6 +3164,13 @@ export type Database = {
             columns: ["created_by_profile_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_tags_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
           {
@@ -3702,6 +3954,14 @@ export type Database = {
         Args: { p_session_id: string }
         Returns: number
       }
+      project_member_hours: {
+        Args: { p_project_ids: string[] }
+        Returns: {
+          profile_id: string
+          project_id: string
+          total_ms: number
+        }[]
+      }
       reassign_content_source_essays: {
         Args: {
           p_source_content_source_id: string
@@ -3733,7 +3993,7 @@ export type Database = {
         Returns: undefined
       }
       remove_training_session_guest: {
-        Args: { p_session_id: string; p_profile_id: string }
+        Args: { p_profile_id: string; p_session_id: string }
         Returns: number
       }
       search_training_sessions: { Args: { p_query: string }; Returns: string[] }

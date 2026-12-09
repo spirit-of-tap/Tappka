@@ -1,4 +1,4 @@
-import { SYSTEM_TAG_DIRECTIONS, TEAM_TAG_DIRECTIONS } from "./constants"
+import { CREATABLE_TAG_DIRECTIONS, SYSTEM_TAG_DIRECTIONS } from "./constants"
 import type { TimeDirection, TimeTag } from "./types"
 
 /** Training and Reading entries must carry one of their fixed system tags. */
@@ -6,13 +6,27 @@ export function isTagRequired(direction: TimeDirection): boolean {
   return SYSTEM_TAG_DIRECTIONS.includes(direction)
 }
 
-/** Practise and Projekt use team tags (created by members, shown or hidden per person). */
+/**
+ * Practise and Projekt tags are created from the picker: a Practise team tag, or for
+ * Projekt a project of the Projekty registry (created or joined on save).
+ */
 export function hasTeamTags(direction: TimeDirection): boolean {
-  return TEAM_TAG_DIRECTIONS.includes(direction)
+  return CREATABLE_TAG_DIRECTIONS.includes(direction)
 }
 
-export function isSystemTag(tag: Pick<TimeTag, "team_id">): boolean {
-  return tag.team_id === null
+/** Fixed Training / Reading tag shared by everyone. */
+export function isSystemTag(tag: Pick<TimeTag, "system_key">): boolean {
+  return tag.system_key !== null
+}
+
+/** The Čas tag of a project (Projekty registry); offered to the project's members. */
+export function isProjectTag(tag: Pick<TimeTag, "project_id">): boolean {
+  return tag.project_id !== null
+}
+
+/** A Practise tag of a team, shown or hidden per person. */
+export function isTeamTag(tag: Pick<TimeTag, "team_id">): boolean {
+  return tag.team_id !== null
 }
 
 /** Case- and whitespace-insensitive tag name, the same rule as the DB unique index. */
@@ -36,7 +50,7 @@ export function listNewTeamTags({ tags, selectedTagIds, reviewedAt, profileId }:
   const reviewedMs = reviewedAt === null ? null : Date.parse(reviewedAt)
   return tags.filter(
     (tag) =>
-      !isSystemTag(tag) &&
+      isTeamTag(tag) &&
       !selectedTagIds.has(tag.id) &&
       tag.created_by_profile_id !== profileId &&
       (reviewedMs === null || Date.parse(tag.created_at) > reviewedMs),
@@ -51,16 +65,19 @@ export interface PickerTagsParams {
   currentTagId?: string | null
 }
 
-/** Tags offered in the picker for a direction: system tags, or the shown team tags. */
+/**
+ * Tags offered in the picker for a direction: system tags, the person's project tags (the
+ * catalog holds only projects they are a member of), or the shown team tags.
+ */
 export function pickerTags({ tags, selectedTagIds, direction, currentTagId = null }: PickerTagsParams): TimeTag[] {
   return tags.filter(
     (tag) =>
       tag.direction === direction &&
-      (isSystemTag(tag) || selectedTagIds.has(tag.id) || tag.id === currentTagId),
+      (isSystemTag(tag) || isProjectTag(tag) || selectedTagIds.has(tag.id) || tag.id === currentTagId),
   )
 }
 
-/** A team tag of the direction with the same name, shown or not (to avoid duplicates). */
+/** A team or project tag of the direction with the same name, shown or not (to avoid duplicates). */
 export function findTeamTagByName(
   tags: readonly TimeTag[],
   direction: TimeDirection,

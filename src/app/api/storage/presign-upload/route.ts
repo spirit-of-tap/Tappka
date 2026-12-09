@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserProfile } from "@/lib/auth-helpers";
 import { generatePresignedUpload } from "@/lib/storage/service";
+import { authorizeContextAction } from "@/lib/storage/authorization";
 import {
   validateImageUpload,
   validatePersonalityTestUpload,
@@ -108,6 +109,11 @@ export async function POST(request: NextRequest) {
           { error: "Nejsi členem:kou tohoto týmu ani administrátorem:kou" },
           { status: 403 }
         );
+      }
+    } else if (context === "project" || context === "project-image") {
+      const projectError = await authorizeContextAction(supabase, context, entityId, profile);
+      if (projectError) {
+        return NextResponse.json({ error: projectError }, { status: 403 });
       }
     } else {
       return NextResponse.json(
