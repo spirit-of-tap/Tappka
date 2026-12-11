@@ -82,3 +82,29 @@ export const PROJECT_MESSAGES = {
 
 /** Postgres unique violation (`projects_name_key`). */
 export const UNIQUE_VIOLATION = "23505"
+
+/** Premotorola (before the project) — playbook: what the project should give my learning. */
+export const PREMOTOROLA_QUESTIONS = [
+  { key: "learningGoals", column: "pre_learning_goals", label: "Co se chci v projektu naučit?", placeholder: "Např. vést obchodní jednání, plánovat cash flow" },
+  { key: "theory", column: "pre_theory", label: "Jakou teorii chci vyzkoušet?", placeholder: "Knihy, modely nebo témata z TS, které chceš v projektu použít" },
+  { key: "skills", column: "pre_skills", label: "Jaké dovednosti chci procvičit?", placeholder: "Např. prezentování, vyjednávání, finanční řízení" },
+  { key: "successCriteria", column: "pre_success_criteria", label: "Jak poznám, že se to povedlo?", placeholder: "Co bude jinak, co budeš umět, jaké číslo chceš vidět" },
+] as const
+
+/** Postmotorola (after a milestone) — playbook / Team Academy post-motorola questions. */
+export const POSTMOTOROLA_QUESTIONS = [
+  { key: "went_well", label: "Co šlo dobře?" },
+  { key: "went_badly", label: "Co šlo špatně?" },
+  { key: "learned", label: "Co jsem se naučil:a?" },
+  { key: "do_better", label: "Co příště udělám lépe?" },
+  { key: "into_practice", label: "Jak to převedu do praxe?" },
+] as const
+
+export const LEARNING_LIMITS = {
+  premotorolaMax: 3000,
+  postmotorolaMax: 3000,
+  milestoneMax: 120,
+} as const
+
+/** A Postmotorola older than this nudges the member to reflect again. */
+export const POSTMOTOROLA_STALE_DAYS = 45

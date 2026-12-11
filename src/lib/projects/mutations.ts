@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Database } from "@/lib/supabase/database.types"
 
 import { UNIQUE_VIOLATION } from "./constants"
-import type { MemberCardValues, ProjectFormValues } from "./validation"
+import type { MemberCardValues, PostmotorolaValues, PremotorolaValues, ProjectFormValues } from "./validation"
 
 type Client = SupabaseClient<Database>
 
@@ -106,7 +106,7 @@ export async function setProjectLogo(
   if (error) throw error
 }
 
-/** Saves the member's own card: role (public), share (project-internal) and reflection (private). */
+/** Saves the member's own card: role (public), share (project-internal) and self-evaluation + feedback (private). ATP and Premotorola have their own savers. */
 export async function saveMemberCard(
   supabase: Client,
   projectId: string,
@@ -138,7 +138,6 @@ export async function saveMemberCard(
         ...key,
         self_evaluation: values.self_evaluation,
         peer_feedback: values.peer_feedback,
-        atp: values.atp,
         updated_at: now,
       },
       { onConflict: "project_id,profile_id" },
@@ -176,4 +175,65 @@ export async function findOrCreateProjectTag(
 
   await joinProject(supabase, projectId, profile.id)
   return { ok: true, tagId: await getProjectTagId(supabase, projectId) }
+}
+
+/** Saves the Premotorola (private reflection columns `pre_*`); other reflection parts stay. */
+export async function savePremotorola(
+  supabase: Client,
+  projectId: string,
+  profileId: string,
+  values: PremotorolaValues,
+): Promise<void> {
+  const { error } = await supabase
+    .from("project_member_reflections")
+    .upsert(
+      { project_id: projectId, profile_id: profileId, ...values, updated_at: new Date().toISOString() },
+      { onConflict: "project_id,profile_id" },
+    )
+  if (error) throw error
+}
+
+export async function createPostmotorola(
+  supabase: Client,
+  projectId: string,
+  profileId: string,
+  values: PostmotorolaValues,
+): Promise<void> {
+  const { error } = await supabase
+    .from("project_postmotorolas")
+    .insert({ project_id: projectId, profile_id: profileId, ...values })
+  if (error) throw error
+}
+
+export async function updatePostmotorola(supabase: Client, id: string, values: PostmotorolaValues): Promise<void> {
+  const { error } = await supabase
+    .from("project_postmotorolas")
+    .update({ ...values, updated_at: new Date().toISOString() })
+    .eq("id", id)
+  if (error) throw error
+}
+
+export async function deletePostmotorola(supabase: Client, id: string): Promise<void> {
+  const { error } = await supabase.from("project_postmotorolas").delete().eq("id", id)
+  if (error) throw error
+}
+
+/** Links (or unlinks) one of the member's own published essays as theory applied in the project. */
+export async function setEssayLinked(
+  supabase: Client,
+  projectId: string,
+  profileId: string,
+  essayId: string,
+  linked: boolean,
+): Promise<void> {
+  const key = { project_id: projectId, profile_id: profileId, essay_id: essayId }
+  const { error } = linked
+    ? await supabase.from("project_member_essays").upsert(key, { onConflict: "project_id,profile_id,essay_id", ignoreDuplicates: true })
+    : await supabase
+        .from("project_member_essays")
+        .delete()
+        .eq("project_id", projectId)
+        .eq("profile_id", profileId)
+        .eq("essay_id", essayId)
+  if (error) throw error
 }

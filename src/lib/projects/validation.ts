@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { PROJECT_LIMITS, PROJECT_MESSAGES } from "./constants"
+import { LEARNING_LIMITS, PROJECT_LIMITS, PROJECT_MESSAGES } from "./constants"
 
 /** Empty / whitespace-only text becomes `null`. */
 function optionalText(max: number) {
@@ -111,7 +111,6 @@ export const memberCardSchema = z.object({
   share_czk: optionalCzk,
   self_evaluation: optionalText(PROJECT_LIMITS.reflectionMax),
   peer_feedback: optionalText(PROJECT_LIMITS.reflectionMax),
-  atp: optionalText(PROJECT_LIMITS.reflectionMax),
 })
 
 export type MemberCardInput = z.input<typeof memberCardSchema>
@@ -126,3 +125,35 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
   }
   return errors
 }
+
+export const premotorolaSchema = z.object({
+  pre_learning_goals: optionalText(LEARNING_LIMITS.premotorolaMax),
+  pre_theory: optionalText(LEARNING_LIMITS.premotorolaMax),
+  pre_skills: optionalText(LEARNING_LIMITS.premotorolaMax),
+  pre_success_criteria: optionalText(LEARNING_LIMITS.premotorolaMax),
+})
+
+export type PremotorolaInput = z.input<typeof premotorolaSchema>
+export type PremotorolaValues = z.output<typeof premotorolaSchema>
+
+export const postmotorolaSchema = z
+  .object({
+    milestone: z
+      .string()
+      .trim()
+      .min(1, "Napiš, po čem reflexi píšeš")
+      .max(LEARNING_LIMITS.milestoneMax, PROJECT_MESSAGES.tooLong),
+    occurred_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vyber datum"),
+    went_well: optionalText(LEARNING_LIMITS.postmotorolaMax),
+    went_badly: optionalText(LEARNING_LIMITS.postmotorolaMax),
+    learned: optionalText(LEARNING_LIMITS.postmotorolaMax),
+    do_better: optionalText(LEARNING_LIMITS.postmotorolaMax),
+    into_practice: optionalText(LEARNING_LIMITS.postmotorolaMax),
+  })
+  .refine(
+    (value) => [value.went_well, value.went_badly, value.learned, value.do_better, value.into_practice].some(Boolean),
+    { message: "Odpověz aspoň na jednu otázku", path: ["learned"] },
+  )
+
+export type PostmotorolaInput = z.input<typeof postmotorolaSchema>
+export type PostmotorolaValues = z.output<typeof postmotorolaSchema>

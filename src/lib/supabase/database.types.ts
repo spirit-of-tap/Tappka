@@ -1649,11 +1649,51 @@ export type Database = {
           },
         ]
       }
+      project_member_essays: {
+        Row: {
+          created_at: string
+          essay_id: string
+          profile_id: string
+          project_id: string
+        }
+        Insert: {
+          created_at?: string
+          essay_id: string
+          profile_id: string
+          project_id: string
+        }
+        Update: {
+          created_at?: string
+          essay_id?: string
+          profile_id?: string
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_member_essays_essay_id_fkey"
+            columns: ["essay_id"]
+            isOneToOne: false
+            referencedRelation: "essays"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_member_essays_member_fkey"
+            columns: ["project_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "project_members"
+            referencedColumns: ["project_id", "profile_id"]
+          },
+        ]
+      }
       project_member_reflections: {
         Row: {
           atp: string | null
           created_at: string
           peer_feedback: string | null
+          pre_learning_goals: string | null
+          pre_skills: string | null
+          pre_success_criteria: string | null
+          pre_theory: string | null
           profile_id: string
           project_id: string
           self_evaluation: string | null
@@ -1663,6 +1703,10 @@ export type Database = {
           atp?: string | null
           created_at?: string
           peer_feedback?: string | null
+          pre_learning_goals?: string | null
+          pre_skills?: string | null
+          pre_success_criteria?: string | null
+          pre_theory?: string | null
           profile_id: string
           project_id: string
           self_evaluation?: string | null
@@ -1672,6 +1716,10 @@ export type Database = {
           atp?: string | null
           created_at?: string
           peer_feedback?: string | null
+          pre_learning_goals?: string | null
+          pre_skills?: string | null
+          pre_success_criteria?: string | null
+          pre_theory?: string | null
           profile_id?: string
           project_id?: string
           self_evaluation?: string | null
@@ -1761,6 +1809,59 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "projects"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_postmotorolas: {
+        Row: {
+          created_at: string
+          do_better: string | null
+          id: string
+          into_practice: string | null
+          learned: string | null
+          milestone: string
+          occurred_on: string
+          profile_id: string
+          project_id: string
+          updated_at: string
+          went_badly: string | null
+          went_well: string | null
+        }
+        Insert: {
+          created_at?: string
+          do_better?: string | null
+          id?: string
+          into_practice?: string | null
+          learned?: string | null
+          milestone: string
+          occurred_on: string
+          profile_id: string
+          project_id: string
+          updated_at?: string
+          went_badly?: string | null
+          went_well?: string | null
+        }
+        Update: {
+          created_at?: string
+          do_better?: string | null
+          id?: string
+          into_practice?: string | null
+          learned?: string | null
+          milestone?: string
+          occurred_on?: string
+          profile_id?: string
+          project_id?: string
+          updated_at?: string
+          went_badly?: string | null
+          went_well?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_postmotorolas_member_fkey"
+            columns: ["project_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "project_members"
+            referencedColumns: ["project_id", "profile_id"]
           },
         ]
       }

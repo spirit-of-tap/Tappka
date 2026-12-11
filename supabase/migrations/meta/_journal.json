@@ -1100,6 +1100,13 @@
       "when": 1796761142586,
       "tag": "20261208201902_faithful_demogoblin",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796797933108,
+      "tag": "20261209063213_colorful_riptide",
+      "breakpoints": true
     }
   ]
 }

@@ -41,11 +41,10 @@ function initialValues(card: MemberCardFields): MemberCardInput {
     share_czk: card.shareCzk === null ? "" : String(card.shareCzk),
     self_evaluation: card.selfEvaluation ?? "",
     peer_feedback: card.peerFeedback ?? "",
-    atp: card.atp ?? "",
   }
 }
 
-type TextKey = "role_description" | "self_evaluation" | "peer_feedback" | "atp"
+type TextKey = "role_description" | "self_evaluation" | "peer_feedback"
 
 /** The person's own "karta projektu": who sees which part is said right next to it. */
 export function MemberCardDialog({ open, onOpenChange, projectId, projectName, profileId, card }: MemberCardDialogProps) {
@@ -176,14 +175,10 @@ export function MemberCardDialog({ open, onOpenChange, projectId, projectName, p
           <section aria-labelledby="card-private" className="space-y-4 rounded-2xl border border-dashed p-4">
             <h3 id="card-private" className="flex items-center gap-2 text-sm font-semibold">
               <Lock className="size-4 text-muted-foreground" aria-hidden />
-              Reflexe, uvidíš ji jen ty a kouči
+              Hodnocení role, uvidíš ho jen ty a kouči
             </h3>
             {textArea("self_evaluation", PROJECT_CARD_COPY.selfEvaluation, PROJECT_LIMITS.reflectionMax)}
             {textArea("peer_feedback", PROJECT_CARD_COPY.peerFeedback, PROJECT_LIMITS.reflectionMax)}
-            <div className="space-y-1">
-              {textArea("atp", PROJECT_CARD_COPY.atp, PROJECT_LIMITS.reflectionMax, 5)}
-              <p className="text-xs text-muted-foreground">{PROJECT_CARD_COPY.atp.hint}</p>
-            </div>
           </section>
         </form>
 

@@ -13,6 +13,9 @@
 //     project_member_shares      share % / Kč             → members of the project, coaches, admins
 //     project_member_reflections self-evaluation, feedback, ATP → the person, coaches, admins
 // - Photos of the project (gallery) are public; members, coaches and admins add / remove them.
+// - Learning cycle (playbook): Premotorola before the project (columns `pre_*` on the private
+//   reflection), Postmotorola after each milestone (project_postmotorolas, private), and ATP
+//   linked to the person's published essays (project_member_essays, public like the essays).
 // - Hours come from Čas: every project owns one `time_tags` row (direction `project`).
 //
 // Not modelled here (custom migration):
@@ -36,6 +39,7 @@ import {
 	uuid,
 } from "drizzle-orm/pg-core"
 
+import { essays } from "./essays"
 import { profiles } from "./profiles"
 import { teams } from "./teams"
 
@@ -153,6 +157,14 @@ export const projectMemberReflections = pgTable("project_member_reflections", {
 	peerFeedback: text("peer_feedback"),
 	/** Applying Theory to Practice: which theory the person applied in the project and how it went. */
 	atp: text(),
+	/** Premotorola — what I want to learn in this project. */
+	preLearningGoals: text("pre_learning_goals"),
+	/** Premotorola — which theory (books, TS) I want to try here. */
+	preTheory: text("pre_theory"),
+	/** Premotorola — which skills I want to practise. */
+	preSkills: text("pre_skills"),
+	/** Premotorola — how I will know it worked. */
+	preSuccessCriteria: text("pre_success_criteria"),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
@@ -165,6 +177,10 @@ export const projectMemberReflections = pgTable("project_member_reflections", {
 	check("project_member_reflections_self_evaluation_check", sql`${table.selfEvaluation} IS NULL OR char_length(${table.selfEvaluation}) <= 5000`),
 	check("project_member_reflections_peer_feedback_check", sql`${table.peerFeedback} IS NULL OR char_length(${table.peerFeedback}) <= 5000`),
 	check("project_member_reflections_atp_check", sql`${table.atp} IS NULL OR char_length(${table.atp}) <= 5000`),
+	check("project_member_reflections_premotorola_check", sql`(${table.preLearningGoals} IS NULL OR char_length(${table.preLearningGoals}) <= 3000)
+		AND (${table.preTheory} IS NULL OR char_length(${table.preTheory}) <= 3000)
+		AND (${table.preSkills} IS NULL OR char_length(${table.preSkills}) <= 3000)
+		AND (${table.preSuccessCriteria} IS NULL OR char_length(${table.preSuccessCriteria}) <= 3000)`),
 	pgPolicy("Owners, coaches and admins can view reflections", { as: "permissive", for: "select", to: ["authenticated"], using: sql`(profile_id = current_profile_id() OR is_coach_or_admin())` }),
 	pgPolicy("Users can create own reflection", { as: "permissive", for: "insert", to: ["authenticated"], withCheck: sql`(profile_id = current_profile_id())` }),
 	pgPolicy("Users can update own reflection", { as: "permissive", for: "update", to: ["authenticated"], using: sql`(profile_id = current_profile_id())`, withCheck: sql`(profile_id = current_profile_id())` }),
@@ -199,4 +215,65 @@ export const projectImages = pgTable("project_images", {
 	pgPolicy("Authenticated users can view project images", { as: "permissive", for: "select", to: ["authenticated"], using: sql`true` }),
 	pgPolicy("Members, coaches and admins can add project images", { as: "permissive", for: "insert", to: ["authenticated"], withCheck: sql`(created_by_profile_id = current_profile_id() AND (is_coach_or_admin() OR project_id IN ${MY_PROJECTS}))` }),
 	pgPolicy("Members, coaches and admins can delete project images", { as: "permissive", for: "delete", to: ["authenticated"], using: sql`(is_coach_or_admin() OR project_id IN ${MY_PROJECTS})` }),
+]).enableRLS()
+
+/** Postmotorola: a person's reflection after a milestone of the project (private, like the reflection). */
+export const projectPostmotorolas = pgTable("project_postmotorolas", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	projectId: uuid("project_id").notNull(),
+	profileId: uuid("profile_id").notNull(),
+	/** What the reflection is about: a milestone, event, customer delivery, or the end of the project. */
+	milestone: text().notNull(),
+	occurredOn: date("occurred_on").notNull(),
+	wentWell: text("went_well"),
+	wentBadly: text("went_badly"),
+	learned: text(),
+	doBetter: text("do_better"),
+	intoPractice: text("into_practice"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("project_postmotorolas_member_idx").using("btree", table.projectId.asc().nullsLast().op("uuid_ops"), table.profileId.asc().nullsLast().op("uuid_ops"), table.occurredOn.desc().nullsFirst().op("date_ops")),
+	foreignKey({
+			columns: [table.projectId, table.profileId],
+			foreignColumns: [projectMembers.projectId, projectMembers.profileId],
+			name: "project_postmotorolas_member_fkey"
+		}).onDelete("cascade"),
+	check("project_postmotorolas_milestone_check", sql`char_length(btrim(${table.milestone})) BETWEEN 1 AND 120`),
+	check("project_postmotorolas_text_check", sql`(${table.wentWell} IS NULL OR char_length(${table.wentWell}) <= 3000)
+		AND (${table.wentBadly} IS NULL OR char_length(${table.wentBadly}) <= 3000)
+		AND (${table.learned} IS NULL OR char_length(${table.learned}) <= 3000)
+		AND (${table.doBetter} IS NULL OR char_length(${table.doBetter}) <= 3000)
+		AND (${table.intoPractice} IS NULL OR char_length(${table.intoPractice}) <= 3000)`),
+	pgPolicy("Owners, coaches and admins can view postmotorolas", { as: "permissive", for: "select", to: ["authenticated"], using: sql`(profile_id = current_profile_id() OR is_coach_or_admin())` }),
+	pgPolicy("Users can create own postmotorolas", { as: "permissive", for: "insert", to: ["authenticated"], withCheck: sql`(profile_id = current_profile_id())` }),
+	pgPolicy("Users can update own postmotorolas", { as: "permissive", for: "update", to: ["authenticated"], using: sql`(profile_id = current_profile_id())`, withCheck: sql`(profile_id = current_profile_id())` }),
+	pgPolicy("Users can delete own postmotorolas", { as: "permissive", for: "delete", to: ["authenticated"], using: sql`(profile_id = current_profile_id())` }),
+]).enableRLS()
+
+/**
+ * ATP: the person's own published essays whose theory they applied in the project. Public like
+ * the essays themselves (the essays RLS still hides anything unpublished).
+ */
+export const projectMemberEssays = pgTable("project_member_essays", {
+	projectId: uuid("project_id").notNull(),
+	profileId: uuid("profile_id").notNull(),
+	essayId: uuid("essay_id").notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	primaryKey({ columns: [table.projectId, table.profileId, table.essayId], name: "project_member_essays_pkey" }),
+	index("project_member_essays_essay_idx").using("btree", table.essayId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.projectId, table.profileId],
+			foreignColumns: [projectMembers.projectId, projectMembers.profileId],
+			name: "project_member_essays_member_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.essayId],
+			foreignColumns: [essays.id],
+			name: "project_member_essays_essay_id_fkey"
+		}).onDelete("cascade"),
+	pgPolicy("Authenticated users can view project essays", { as: "permissive", for: "select", to: ["authenticated"], using: sql`true` }),
+	pgPolicy("Users can link own published essays", { as: "permissive", for: "insert", to: ["authenticated"], withCheck: sql`(profile_id = current_profile_id() AND essay_id IN (SELECT e.id FROM essays e WHERE e.author_profile_id = current_profile_id() AND e.published_at IS NOT NULL))` }),
+	pgPolicy("Users can unlink own essays", { as: "permissive", for: "delete", to: ["authenticated"], using: sql`(profile_id = current_profile_id())` }),
 ]).enableRLS()

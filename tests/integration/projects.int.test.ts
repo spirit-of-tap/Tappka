@@ -288,6 +288,88 @@ describe("project images", () => {
   });
 });
 
+describe("learning cycle (Premotorola, Postmotorola, ATP essays)", () => {
+  async function insertEssay(client: PoolClient, authorId: string, published: boolean): Promise<string> {
+    const { rows } = await client.query(
+      `insert into public.essays (author_profile_id, created_by_profile_id, updated_by_profile_id, published_at)
+       values ($1, $1, $1, $2) returning id`,
+      [authorId, published ? "2026-11-01T10:00:00Z" : null],
+    );
+    return rows[0].id as string;
+  }
+
+  it("keeps Postmotorolas private to their author and coaches", async () => {
+    await withRollback(async (client) => {
+      const teamId = await seedTeam(client, "Tuuli");
+      const me = await seedMember(client, { teamId });
+      const mate = await seedMember(client, { teamId });
+      const coach = await seedMember(client, { role: "coach" });
+      const projectId = await insertProject(client, "Ilma Studio", teamId, me.profileId);
+      await join(client, projectId, me.profileId);
+      await join(client, projectId, mate.profileId);
+
+      await asClaims(client, { sub: me.authUserId });
+      await client.query(
+        `insert into public.project_postmotorolas (project_id, profile_id, milestone, occurred_on, learned)
+         values ($1, $2, 'Otevření kavárny', '2026-11-20', 'Plánovat směny dřív')`,
+        [projectId, me.profileId],
+      );
+      // Nobody writes a Postmotorola for someone else.
+      await client.query("savepoint foreign_post");
+      const code = await errorCode(
+        client.query(
+          `insert into public.project_postmotorolas (project_id, profile_id, milestone, occurred_on) values ($1, $2, 'X', '2026-11-20')`,
+          [projectId, mate.profileId],
+        ),
+      );
+      await client.query("rollback to savepoint foreign_post");
+      expect(code).toBe(INSUFFICIENT_PRIVILEGE);
+
+      const count = async (sub: string) => {
+        await client.query("reset role");
+        await asClaims(client, { sub });
+        const { rowCount } = await client.query(`select 1 from public.project_postmotorolas where project_id = $1`, [projectId]);
+        return rowCount;
+      };
+      expect(await count(me.authUserId)).toBe(1);
+      expect(await count(mate.authUserId)).toBe(0);
+      expect(await count(coach.authUserId)).toBe(1);
+    });
+  });
+
+  it("links only the member's own published essays, visible to everyone", async () => {
+    await withRollback(async (client) => {
+      const teamId = await seedTeam(client, "Tuuli");
+      const me = await seedMember(client, { teamId });
+      const other = await seedMember(client, { teamId });
+      const projectId = await insertProject(client, "Ilma Studio", teamId, me.profileId);
+      await join(client, projectId, me.profileId);
+      const published = await insertEssay(client, me.profileId, true);
+      const draft = await insertEssay(client, me.profileId, false);
+      const foreign = await insertEssay(client, other.profileId, true);
+
+      await asClaims(client, { sub: me.authUserId });
+      const link = (essayId: string) =>
+        client.query(`insert into public.project_member_essays (project_id, profile_id, essay_id) values ($1, $2, $3)`, [
+          projectId,
+          me.profileId,
+          essayId,
+        ]);
+      await link(published);
+      for (const [name, essayId] of [["sp_draft", draft], ["sp_foreign", foreign]] as const) {
+        await client.query(`savepoint ${name}`);
+        expect(await errorCode(link(essayId))).toBe(INSUFFICIENT_PRIVILEGE);
+        await client.query(`rollback to savepoint ${name}`);
+      }
+
+      await client.query("reset role");
+      await asClaims(client, { sub: other.authUserId });
+      const { rowCount } = await client.query(`select 1 from public.project_member_essays where project_id = $1`, [projectId]);
+      expect(rowCount).toBe(1);
+    });
+  });
+});
+
 describe("Čas Projekt tags → projects backfill", () => {
   /** Puts the database back into the pre-registry state, so the migration can run again. */
   async function restorePreRegistryState(client: PoolClient): Promise<void> {
