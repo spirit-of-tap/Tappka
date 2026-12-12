@@ -15,6 +15,7 @@ import { ContactReminderDialog } from "@/components/profile/contact-reminder-dia
 import { LongTimerAlert } from "@/components/time-tracking/long-timer-alert";
 import { TimerProvider } from "@/components/time-tracking/timer-provider";
 import { TimerSheets } from "@/components/time-tracking/timer-sheets";
+import { TimerShortcut } from "@/components/time-tracking/timer-shortcut";
 import {
   SidebarInset,
   SidebarProvider,
@@ -99,6 +100,7 @@ export default async function DashboardLayout({
         </SidebarProvider>
         <MobileBottomNav />
         <TimerSheets />
+        <TimerShortcut />
         <LongTimerAlert />
         <ContactReminderDialog profileId={profile.id} missingFields={missingContact} />
       </SpotlightProvider>
