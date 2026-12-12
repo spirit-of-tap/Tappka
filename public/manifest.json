@@ -40,6 +40,21 @@
     }
   ],
   "categories": ["education", "productivity"],
+  "shortcuts": [
+    {
+      "name": "Časomíra",
+      "short_name": "Časomíra",
+      "description": "Otevřít sledování času — spustit novou časomíru, nebo zobrazit běžící",
+      "url": "/cas?timer=start",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
   "lang": "cs",
   "dir": "ltr",
   "scope": "/",
