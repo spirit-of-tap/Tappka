@@ -41,6 +41,7 @@ function issue(overrides: Partial<GitHubIssue> = {}): GitHubIssue {
     createdAt: '2026-07-09T10:00:00.000Z',
     closedAt: null,
     comments: 0,
+    author: null,
     ...overrides,
   };
 }
@@ -76,6 +77,29 @@ describe('buildFeedbackCards', () => {
 
   it('treats the idea label as community even without a note', () => {
     expect(buildFeedbackCards([issue({ labels: ['idea'] })], [], ME)[0].isCommunity).toBe(true);
+  });
+
+  it('shows the GitHub issue author as owner when there is no note', () => {
+    const githubAuthor = { login: 'kulo', avatarUrl: 'https://avatars.githubusercontent.com/u/1' };
+
+    expect(buildFeedbackCards([issue({ author: githubAuthor })], [], ME)[0].owner).toEqual({
+      name: 'kulo',
+      picture: 'https://avatars.githubusercontent.com/u/1',
+    });
+  });
+
+  it('prefers the note author as owner over the GitHub user', () => {
+    const linked = note({ github_issue_number: 123 });
+    const withAuthor = issue({ author: { login: 'tappka-bot', avatarUrl: null } });
+
+    expect(buildFeedbackCards([withAuthor], [linked], ME)[0].owner).toEqual({
+      name: 'Jan Novák',
+      picture: null,
+    });
+  });
+
+  it('has no owner when neither a note author nor a GitHub user exists', () => {
+    expect(buildFeedbackCards([issue()], [], ME)[0].owner).toBeNull();
   });
 
   it('flags bugs and declined issues', () => {
@@ -131,6 +155,7 @@ describe('cardFromNote', () => {
       body: 'Večer to svítí.',
       isMine: true,
       isBug: false,
+      owner: { name: 'Jan Novák', picture: null },
     });
   });
 

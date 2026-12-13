@@ -84,7 +84,7 @@ export function FeedbackBoard({ initialCards, viewerProfileId, isAdmin, nowIso }
       prev.flatMap((card) => {
         if (card.id !== deleted.id) return [card];
         // The GitHub issue stays; only the attribution disappears.
-        return card.id.startsWith('note:') ? [] : [{ ...card, noteId: null, author: null, isMine: false }];
+        return card.id.startsWith('note:') ? [] : [{ ...card, noteId: null, author: null, owner: null, isMine: false }];
       }),
     );
   };

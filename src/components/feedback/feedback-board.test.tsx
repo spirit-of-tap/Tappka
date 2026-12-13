@@ -52,6 +52,7 @@ function card(overrides: Partial<FeedbackCard> = {}): FeedbackCard {
     closedAt: null,
     comments: 0,
     author: null,
+    owner: null,
     ...overrides,
   };
 }
@@ -87,6 +88,28 @@ describe('FeedbackBoard', () => {
     renderBoard([card({ stage: 'in_progress' })]);
 
     expect(screen.getByText('Pracujeme na tom')).toBeInTheDocument();
+  });
+
+  it('shows the owner avatar on the right of the card and in the detail', async () => {
+    fetchSpy.mockResolvedValueOnce(okJson({ data: [] }));
+    renderBoard([
+      card({ owner: { name: 'Kulový Honza', picture: 'https://avatars.githubusercontent.com/u/9' } }),
+    ]);
+
+    const row = screen.getByTitle('Kulový Honza');
+    expect(row).toBeInTheDocument();
+    expect(within(row).getByText('KH')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Přidejte tmavý režim' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Kulový Honza, /)).toBeInTheDocument();
+  });
+
+  it('renders no avatar when the card has no owner', () => {
+    renderBoard([card({ owner: null })]);
+
+    expect(screen.queryByTitle('Kulový Honza')).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="avatar"]')).not.toBeInTheDocument();
   });
 
   it('shows the viewer’s own ideas under Moje with an empty state otherwise', async () => {

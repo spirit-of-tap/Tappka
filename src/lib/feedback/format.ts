@@ -23,3 +23,10 @@ export function formatRelativeCz(iso: string, now: Date = new Date()): string {
 export function formatDateCz(iso: string): string {
   return new Date(iso).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', year: 'numeric' });
 }
+
+/** Avatar fallback initials: "Jan Novák" → "JN", single word → first two letters. */
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}

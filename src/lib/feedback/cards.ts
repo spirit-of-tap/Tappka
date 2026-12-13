@@ -11,6 +11,12 @@ import {
 import { buildIssueTitle } from './title';
 import type { FeedbackAuthor, FeedbackWithAuthor } from './types';
 
+/** The GitHub user who opened an issue. */
+export interface GitHubIssueAuthor {
+  login: string;
+  avatarUrl: string | null;
+}
+
 /** The subset of a GitHub issue the board needs, already normalized server-side. */
 export interface GitHubIssue {
   number: number;
@@ -23,6 +29,14 @@ export interface GitHubIssue {
   createdAt: string;
   closedAt: string | null;
   comments: number;
+  author: GitHubIssueAuthor | null;
+}
+
+/** Who owns the card on the board: the Tappka note author, else the GitHub user. */
+export interface FeedbackCardOwner {
+  name: string;
+  /** Raw profile picture ref (storage key or external URL), or a ready avatar URL. */
+  picture: string | null;
 }
 
 /** One idea on the board, whether it mirrors an issue or only a note. */
@@ -44,6 +58,14 @@ export interface FeedbackCard {
   closedAt: string | null;
   comments: number;
   author: FeedbackAuthor | null;
+  owner: FeedbackCardOwner | null;
+}
+
+/** The note author is the real person (the issue was created by the token); else the GitHub user. */
+function ownerOf(author: FeedbackAuthor | null, issueAuthor: GitHubIssueAuthor | null): FeedbackCardOwner | null {
+  if (author) return { name: author.name, picture: author.picture };
+  if (issueAuthor) return { name: issueAuthor.login, picture: issueAuthor.avatarUrl };
+  return null;
 }
 
 export interface FeedbackViewer {
@@ -72,6 +94,7 @@ export function cardFromNote(
     closedAt: note.resolved_at,
     comments: 0,
     author: note.author,
+    owner: note.author ? { name: note.author.name, picture: note.author.picture } : null,
   };
 }
 
@@ -110,6 +133,7 @@ export function buildFeedbackCards(
       closedAt: issue.closedAt,
       comments: issue.comments,
       author: note?.author ?? null,
+      owner: ownerOf(note?.author ?? null, issue.author),
     };
   });
 

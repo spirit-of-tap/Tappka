@@ -28,7 +28,8 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/responsive-alert-dialog';
 import { normalizeFeedbackMarkdown } from '@/lib/feedback/content';
-import { formatDateCz, formatRelativeCz } from '@/lib/feedback/format';
+import { formatDateCz, formatRelativeCz, initials } from '@/lib/feedback/format';
+import { getAvatarUrl } from '@/lib/storage/public-url';
 import { cn } from '@/lib/utils';
 import type { FeedbackCard } from '@/lib/feedback/cards';
 import type { GitHubIssueComment } from '@/lib/github/issues';
@@ -47,12 +48,6 @@ type CommentsState =
   | { status: 'loading' }
   | { status: 'failed' }
   | { status: 'ready'; comments: GitHubIssueComment[] };
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
 
 function CommentItem({ comment }: { comment: GitHubIssueComment }) {
   const body = normalizeFeedbackMarkdown(comment.body);
@@ -189,6 +184,7 @@ export function FeedbackDetailDialog({
   onOpenChange,
   onDeleted,
 }: FeedbackDetailDialogProps) {
+  const ownerPicture = card?.owner ? getAvatarUrl(card.owner.picture) : null;
   return (
     <Dialog open={card !== null} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
@@ -196,11 +192,17 @@ export function FeedbackDetailDialog({
           <div className="flex flex-col gap-5">
             <DialogHeader className="gap-3 text-left">
               <div className="flex items-start gap-3">
+                {card.owner && (
+                  <Avatar className="mt-1 shrink-0">
+                    {ownerPicture && <AvatarImage src={ownerPicture} alt="" />}
+                    <AvatarFallback>{initials(card.owner.name)}</AvatarFallback>
+                  </Avatar>
+                )}
                 <div className="flex min-w-0 flex-col gap-1">
                   <DialogTitle className="font-heading text-lg leading-snug">{card.title}</DialogTitle>
                   <DialogDescription className="text-xs">
-                    {card.author
-                      ? `${card.author.name}, ${formatDateCz(card.createdAt)}`
+                    {card.owner
+                      ? `${card.owner.name}, ${formatDateCz(card.createdAt)}`
                       : `${card.isCommunity ? 'Z komunity' : 'Od týmu'}, ${formatDateCz(card.createdAt)}`}
                   </DialogDescription>
                 </div>

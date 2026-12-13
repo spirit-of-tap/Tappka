@@ -2,8 +2,11 @@
 
 import { Bug, Lightbulb, MessageSquare } from 'lucide-react';
 
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { initials } from '@/lib/feedback/format';
 import { FEEDBACK_STAGE_LABELS, FEEDBACK_STAGE_TEXT_CLASSES } from '@/lib/feedback/status';
+import { getAvatarUrl } from '@/lib/storage/public-url';
 import { cn } from '@/lib/utils';
 import type { FeedbackCard } from '@/lib/feedback/cards';
 
@@ -12,11 +15,12 @@ interface FeedbackItemProps {
   onOpen: (card: FeedbackCard) => void;
 }
 
-/** One card: what it is, the title, and where it stands. Details live in the dialog. */
+/** One card: what it is, the title, who owns it, and where it stands. Details live in the dialog. */
 export function FeedbackItem({ card, onOpen }: FeedbackItemProps) {
   const KindIcon = card.isBug ? Bug : Lightbulb;
   const showStage = card.stage !== 'idea';
   const showMeta = showStage || card.comments > 0 || card.isMine;
+  const ownerPicture = card.owner ? getAvatarUrl(card.owner.picture) : null;
 
   return (
     <article className="relative flex items-start gap-3 rounded-2xl border bg-card px-4 py-3.5 transition-[transform,box-shadow,background-color] hover:bg-accent/50 motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-md motion-reduce:transition-none">
@@ -63,6 +67,14 @@ export function FeedbackItem({ card, onOpen }: FeedbackItemProps) {
           </div>
         )}
       </div>
+
+      {card.owner && (
+        <Avatar size="sm" className="mt-0.5 ml-auto shrink-0" title={card.owner.name}>
+          {ownerPicture && <AvatarImage src={ownerPicture} alt="" />}
+          <AvatarFallback>{initials(card.owner.name)}</AvatarFallback>
+          <span className="sr-only">{card.owner.name}</span>
+        </Avatar>
+      )}
     </article>
   );
 }
