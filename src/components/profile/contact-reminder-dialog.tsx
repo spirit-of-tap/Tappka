@@ -14,20 +14,16 @@ import {
   DialogTitle,
 } from '@/components/ui/responsive-dialog';
 import { CONTACT_FIELD_LABELS, type ContactField } from '@/lib/profile/contact-validation';
+import { CONTACT_REMINDER_DISMISSED_KEY, contactReminderDayKey } from '@/lib/profile/contact-reminder';
 
 const REMINDER_DELAY_MS = 800;
 const STAGGER_MS = 120;
-export const CONTACT_REMINDER_DISMISSED_KEY = 'tappka:profile:contact-reminder:dismissed-day';
 
 const CONTACT_FIELD_ICONS: Record<ContactField, LucideIcon> = {
   phone_number: Phone,
   personal_email: Mail,
   date_of_birth: Cake,
 };
-
-export function contactReminderDayKey(date: Date): string {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-}
 
 interface ContactReminderDialogProps {
   profileId: string;

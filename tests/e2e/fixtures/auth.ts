@@ -4,6 +4,11 @@ import { dirname, resolve } from "path";
 import { fileURLToPath } from "url";
 import type { BrowserContext } from "@playwright/test";
 
+import {
+  CONTACT_REMINDER_DISMISSED_KEY,
+  contactReminderDayKey,
+} from "../../../src/lib/profile/contact-reminder";
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const envPath = resolve(__dirname, "../../../.env.local");
@@ -545,6 +550,12 @@ export async function setAuthCookie(
   context: BrowserContext,
   cookieValue: string,
 ): Promise<void> {
+  // Test users have no contact details, so the "Doplň svůj kontakt" reminder would
+  // open over every page and swallow clicks. Mark it as already dismissed today.
+  await context.addInitScript(
+    ([key, day]) => window.localStorage.setItem(key, day),
+    [CONTACT_REMINDER_DISMISSED_KEY, contactReminderDayKey(new Date())] as const,
+  );
   await context.addCookies([
     {
       name: STORAGE_KEY,
