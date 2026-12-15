@@ -12,6 +12,7 @@ const VISIBILITY_TITLE = "E2E esej — viditelnost";
 const HISTORY_TITLE = "E2E esej — historie";
 const DELETE_TITLE = "E2E esej — smazání";
 const GUARD_TITLE = "E2E esej — neuložené změny";
+const SHORTCUT_TITLE = "E2E esej — klávesová zkratka";
 const DRAFT_BODY = "Tohle je text, který musí přežít reload stránky.";
 
 test.describe("essay manual save and auto-publish", () => {
@@ -53,7 +54,7 @@ test.describe("essay manual save and auto-publish", () => {
     await setAuthCookie(context, cookieValue);
     await page.goto("/cteni/eseje/nova");
 
-    await page.getByLabel("Název eseje").fill(`${VISIBILITY_TITLE} (shortcut)`);
+    await page.getByLabel("Název eseje").fill(SHORTCUT_TITLE);
     await page.keyboard.press("ControlOrMeta+s");
 
     await expect(page).toHaveURL(/\/upravit$/, { timeout: 15_000 });
