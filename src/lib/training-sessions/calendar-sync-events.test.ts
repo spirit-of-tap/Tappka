@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { GoogleCalendarError } from "@/lib/google-calendar/client"
 
-import { buildTeamCalendarEvent, calendarEventId, canManageTeamCalendar, canRobotWrite, describeCalendarError, isValidCalendarId } from "./calendar-sync-events"
+import { PREPARATION_EVENT_COLOR_ID, buildTeamCalendarEvent, calendarEventId, canManageTeamCalendar, canRobotWrite, describeCalendarError, isValidCalendarId } from "./calendar-sync-events"
 
 const SESSION = {
   id: "0b6c1e2a-4f1d-4c3a-9d7e-1a2b3c4d5e6f",
@@ -44,6 +44,17 @@ describe("buildTeamCalendarEvent", () => {
     expect(event.summary).toBe("✅ TS: Vyjednávání")
     expect(event.description?.split("\n")[0]).toBe("✅ Příprava je zveřejněná, najdeš ji v detailu TS.")
     expect(buildTeamCalendarEvent(SESSION, "https://tappka.cz").description).not.toContain("Příprava")
+  })
+
+  it("colours a session with a published preparation and leaves the rest in the calendar colour", () => {
+    // Google event colours are the strings "1"–"11" (see the colors endpoint).
+    expect(PREPARATION_EVENT_COLOR_ID).toMatch(/^([1-9]|1[01])$/)
+    expect(buildTeamCalendarEvent({ ...SESSION, preparationPublished: true }, "https://tappka.cz").colorId).toBe(
+      PREPARATION_EVENT_COLOR_ID,
+    )
+    // The sync PUTs the whole event, so an omitted colorId resets a session
+    // whose preparation was taken back to the calendar's own colour.
+    expect(buildTeamCalendarEvent(SESSION, "https://tappka.cz")).not.toHaveProperty("colorId")
   })
 
   it("falls back to the location note and omits an empty location", () => {
