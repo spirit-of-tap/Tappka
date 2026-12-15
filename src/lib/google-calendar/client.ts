@@ -33,6 +33,8 @@ export interface CalendarEventBody {
   summary: string
   description?: string
   location?: string
+  /** Google event colour, "1"–"11"; omitted means the calendar's own colour. */
+  colorId?: string
   start?: { dateTime: string; timeZone: string }
   end?: { dateTime: string; timeZone: string }
   source?: { title: string; url: string }

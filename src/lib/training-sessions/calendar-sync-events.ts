@@ -7,6 +7,11 @@ import { PRAGUE_TIME_ZONE, TS_ROUTES } from "./constants"
 const EVENT_SUMMARY_PREFIX = "TS: "
 const PREPARATION_MARK = "✅ "
 const PREPARATION_READY_LINE = "✅ Příprava je zveřejněná, najdeš ji v detailu TS."
+/**
+ * Google's "Banana" (yellow): a session the team has to prepare for stands out
+ * in the calendar at a glance, not only through the ✅ in its title (#251).
+ */
+export const PREPARATION_EVENT_COLOR_ID = "5"
 const EVENT_SOURCE_TITLE = "Tappka"
 const HTTP_UNAUTHORIZED = 401
 const HTTP_FORBIDDEN = 403
@@ -63,6 +68,7 @@ export function buildTeamCalendarEvent(session: SyncableSession, appOrigin: stri
     summary: `${session.preparationPublished ? PREPARATION_MARK : ""}${EVENT_SUMMARY_PREFIX}${session.topic}`,
     description: session.preparationPublished ? `${PREPARATION_READY_LINE}\n\n${details}` : details,
     ...(location ? { location } : {}),
+    ...(session.preparationPublished ? { colorId: PREPARATION_EVENT_COLOR_ID } : {}),
     start: { dateTime: session.starts_at, timeZone: PRAGUE_TIME_ZONE },
     end: { dateTime: session.ends_at, timeZone: PRAGUE_TIME_ZONE },
     source: { title: EVENT_SOURCE_TITLE, url: sessionUrl },
