@@ -60,11 +60,11 @@ test.describe("rocket model - single user", () => {
 
     await page.getByRole("tab", { name: /Týmový přehled/ }).click();
     const teamBox = page.getByRole("checkbox", { name: FIRST_ITEM });
-    // Single-member team: one individual check is already unanimous.
+    // Single-member team: one individual check is already unanimous, so the app
+    // confirms the team check on its own once the individual check is saved.
+    // Don't click it: if the auto-confirm lands between a read and a click, the
+    // click would toggle the team check back off.
     await expect(teamBox).toBeEnabled();
-    if (!(await teamBox.isChecked())) {
-      await teamBox.click();
-    }
     await expect(teamBox).toBeChecked();
 
     await page.reload();
