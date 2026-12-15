@@ -223,10 +223,11 @@ Rules:
 
 Poppins 700 for all headings (`h1`–`h6`, `font-heading`). Poppins 800
 (`font-extrabold`) is allowed only for display numerals (stats, rings, podium
-points) and the dashboard greeting name — never for headings or body. Roboto
+points) and the dashboard greeting — never for headings or body. Roboto
 (`font-body`, the default) for body and UI; Pacifico (`font-quote`) only for
-decorative brand moments (the dashboard greeting "Hezké pondělí, X!" is Pacifico
-script plus the name in Poppins). All webfonts load with `latin-ext` so Czech
+decorative brand moments, sparingly — the dashboard greeting is a plain
+"Ahoj, X!" in Poppins, since the Pacifico weekday wish read as AI-generated
+(#239–#241). All webfonts load with `latin-ext` so Czech
 diacritics render. Tiptap content has its own scale (see `.tiptap` in
 globals.css) — don't override.
 
@@ -251,8 +252,8 @@ Header rules:
   `action`.
 - Child pages navigate back via the `back` prop or `ui/page-back.tsx`
   (chevron + visible label, ≥44px tap height) — no bespoke back links.
-- Exceptions: dashboard greeting ("Hezké pondělí, X!" in Pacifico script with
-  the name in Poppins, one step larger than section titles), auth screens, `/beta` hero, `/reservations/[code]/quick`,
+- Exceptions: dashboard greeting ("Ahoj, X!" in Poppins, one step larger
+  than section titles), auth screens, `/beta` hero, `/reservations/[code]/quick`,
   essay editors (`sr-only h1`), 404.
 
 ## Elevation & Depth
