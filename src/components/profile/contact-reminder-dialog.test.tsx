@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { CONTACT_REMINDER_DISMISSED_KEY, ContactReminderDialog, contactReminderDayKey } from './contact-reminder-dialog';
+import { CONTACT_REMINDER_DISMISSED_KEY, contactReminderDayKey } from '@/lib/profile/contact-reminder';
+
+import { ContactReminderDialog } from './contact-reminder-dialog';
 
 vi.mock('next/link', () => ({
   default: (props: React.ComponentProps<'a'>) => <a {...props} />,

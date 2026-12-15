@@ -48,11 +48,27 @@ jobs:
       - name: Create .env.local from example
         run: cp .env.example .env.local
 
+      # The Supabase CLI fails now and then on the runner for reasons outside the
+      # repo (Docker port binding, a container answering 502 while it restarts).
+      # Retry instead of failing the whole run; a real error still fails all attempts.
       - name: Start local Supabase (CI-slim, no studio/analytics/edge-runtime)
-        run: pnpm supabase:start -- -x studio -x analytics -x edge-runtime
+        run: |
+          for attempt in 1 2 3; do
+            pnpm supabase:start -- -x studio -x analytics -x edge-runtime && exit 0
+            echo "::warning::supabase start failed (attempt $attempt of 3), retrying"
+            pnpm supabase stop --no-backup || true
+            sleep 10
+          done
+          exit 1
 
       - name: Apply migrations and seed
-        run: pnpm db:reset
+        run: |
+          for attempt in 1 2 3; do
+            pnpm db:reset && exit 0
+            echo "::warning::db reset failed (attempt $attempt of 3), retrying"
+            sleep 10
+          done
+          exit 1
 
       - name: Write local Supabase credentials to .env.local
         run: pnpm setup-env
