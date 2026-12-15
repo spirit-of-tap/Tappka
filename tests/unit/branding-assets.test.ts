@@ -70,6 +70,39 @@ async function cornerPixel(file: string, x: number, y: number) {
   return { r: data[0] ?? 0, g: data[1] ?? 0, b: data[2] ?? 0, a: data[3] ?? 0 };
 }
 
+/** Maskable safe zone: a centred circle with a radius of 40 % of the icon size (W3C spec). */
+const MASKABLE_SAFE_ZONE_RATIO = 0.4;
+
+/** How far a background pixel may drift from TAP red (catches the faint light halo of #152). */
+const FULL_BLEED_TOLERANCE = 12;
+
+/**
+ * Every pixel outside the maskable safe zone must be TAP red: a full-bleed icon has
+ * nothing but background there, so any lighter pixel is a leftover rounded-corner halo.
+ * Checks every pixel (no sampling), because the halo is only a pixel or two wide.
+ */
+async function offBackgroundPixelsOutsideSafeZone(file: string): Promise<string[]> {
+  const { data, info } = await sharp(file)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const centre = (info.width - 1) / 2;
+  const safeRadius = info.width * MASKABLE_SAFE_ZONE_RATIO;
+  const offenders: string[] = [];
+  for (let y = 0; y < info.height; y++) {
+    for (let x = 0; x < info.width; x++) {
+      if (Math.hypot(x - centre, y - centre) <= safeRadius) continue;
+      const i = (y * info.width + x) * 4;
+      const px = { r: data[i] ?? 0, g: data[i + 1] ?? 0, b: data[i + 2] ?? 0 };
+      const opaque = (data[i + 3] ?? 0) === 255;
+      if (!opaque || !nearTAPRed(px, FULL_BLEED_TOLERANCE)) {
+        offenders.push(`${x},${y}=rgba(${px.r},${px.g},${px.b},${data[i + 3]})`);
+      }
+    }
+  }
+  return offenders;
+}
+
 function nearTAPRed(px: { r: number; g: number; b: number }, tolerance = 45) {
   return (
     Math.abs(px.r - TAP_RED.r) <= tolerance &&
@@ -159,5 +192,27 @@ describe("branding assets (issue #152)", () => {
       expect(meta.width).toBe(size);
       expect(meta.height).toBe(size);
     }
+  });
+
+  it("full-bleed icons have no light halo where the old rounded corners were", async () => {
+    for (const name of [
+      "apple-touch-icon.png",
+      "icons/icon-maskable-192.png",
+      "icons/icon-maskable-512.png",
+    ] as const) {
+      const offenders = await offBackgroundPixelsOutsideSafeZone(pub(name));
+      expect(offenders, `${name}: ${offenders.slice(0, 5).join(" ")}`).toEqual([]);
+    }
+  });
+
+  it("manifest marks only real full-bleed PNGs as maskable", () => {
+    const manifest = JSON.parse(readFileSync(pub("manifest.json"), "utf8")) as {
+      icons: { src: string; purpose?: string }[];
+    };
+    const maskable = manifest.icons
+      .filter((icon) => icon.purpose?.split(/\s+/).includes("maskable"))
+      .map((icon) => icon.src);
+    // icon.svg has rounded corners (rx), so a launcher mask would show its transparent corners.
+    expect(maskable).toEqual(["/icons/icon-maskable-192.png", "/icons/icon-maskable-512.png"]);
   });
 });
