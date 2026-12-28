@@ -5,7 +5,15 @@ import { Upload, FileSpreadsheet, X, Download, ChevronRight, CheckCircle2 } from
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
-const SUPPORTED_SHEETS = new Set(['Eseje']);
+const ESEJE_SHEET = 'Eseje';
+const CROSS_SHEET = 'Crossfertilizace';
+
+/** Sheets Tappka can fill, with what filling them does. */
+const SHEET_DESCRIPTIONS: Record<string, string> = {
+  [ESEJE_SHEET]: 'Přepíše stávající obsah tohoto listu',
+  [CROSS_SHEET]: 'Přepíše tabulku crossy z modulu Crossy (automatické z TS i ručně přidané)',
+};
+const SUPPORTED_SHEETS = new Set(Object.keys(SHEET_DESCRIPTIONS));
 
 interface DetectedSheet { name: string; supported: boolean }
 
@@ -13,7 +21,15 @@ type Phase =
   | { name: 'idle' }
   | { name: 'selecting'; file: File; sheets: DetectedSheet[]; selected: Set<string> }
   | { name: 'loading' }
-  | { name: 'done'; fileName: string; bookCount: number; blob: Blob };
+  | {
+      name: 'done';
+      fileName: string;
+      sheets: string[];
+      essayCount: number;
+      crossCount: number;
+      crossCapacity: number;
+      blob: Blob;
+    };
 
 function DropZone({ onFile }: { onFile: (file: File) => void }) {
   const [dragging, setDragging] = useState(false);
@@ -61,12 +77,14 @@ export function PortfolioUploader() {
 
   const handleGenerate = useCallback(async () => {
     if (phase.name !== 'selecting') return;
-    const { file } = phase;
+    const { file, selected } = phase;
+    const sheets = [...selected];
     setPhase({ name: 'loading' });
     setError(null);
     try {
       const fd = new FormData();
       fd.append('file', file);
+      for (const sheet of sheets) fd.append('sheets', sheet);
       const res = await fetch('/api/portfolio/generate', { method: 'POST', body: fd });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
@@ -74,11 +92,16 @@ export function PortfolioUploader() {
       }
       const blob = await res.blob();
 
-      // Parse row count from response headers or estimate from blob size
-      const countHeader = res.headers.get('X-Essay-Count');
-      const bookCount = countHeader ? Number(countHeader) : 0;
-
-      setPhase({ name: 'done', fileName: file.name, bookCount, blob });
+      const count = (header: string) => Number(res.headers.get(header) ?? 0);
+      setPhase({
+        name: 'done',
+        fileName: file.name,
+        sheets,
+        essayCount: count('X-Essay-Count'),
+        crossCount: count('X-Cross-Count'),
+        crossCapacity: count('X-Cross-Capacity'),
+        blob,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Neočekávaná chyba');
       setPhase({ name: 'idle' });
@@ -154,7 +177,7 @@ export function PortfolioUploader() {
                     </div>
                     <div>
                       <span className="font-medium text-sm">{sheet.name}</span>
-                      <p className="text-xs text-muted-foreground">Přepíše stávající obsah tohoto listu</p>
+                      <p className="text-xs text-muted-foreground">{SHEET_DESCRIPTIONS[sheet.name]}</p>
                     </div>
                   </div>
                   <Badge variant="secondary" className="text-xs shrink-0">Podporováno</Badge>
@@ -191,6 +214,10 @@ export function PortfolioUploader() {
   }
 
   // done
+  const filledSheets = phase.sheets.map((sheet) =>
+    sheet === CROSS_SHEET ? `${sheet} (${phase.crossCount})` : sheet === ESEJE_SHEET ? `${sheet} (${phase.essayCount})` : sheet,
+  );
+  const crossOverflow = phase.sheets.includes(CROSS_SHEET) && phase.crossCount > phase.crossCapacity;
   return (
     <div className="space-y-6">
       <div className="rounded-xl border bg-card p-6 flex flex-col items-center gap-4 text-center">
@@ -198,10 +225,16 @@ export function PortfolioUploader() {
         <div className="space-y-1">
           <p className="font-heading font-semibold text-lg">Portfolio je připraveno</p>
           <p className="text-sm text-muted-foreground">
-            List <span className="font-medium">Eseje</span> byl vyplněn daty z Tappka a naformátován.
+            Z Tappky vyplněno: <span className="font-medium">{filledSheets.join(', ')}</span>.
             Ostatní listy zůstaly beze změny.
           </p>
         </div>
+        {crossOverflow && (
+          <p className="rounded-lg bg-warning/10 px-4 py-3 text-sm text-warning-strong">
+            Crossů máš {phase.crossCount}, ale tabulka v portfoliu má jen {phase.crossCapacity} řádků.
+            Vyplnilo se {phase.crossCapacity} nejstarších.
+          </p>
+        )}
         <Button size="lg" onClick={handleDownload} className="gap-2 mt-1">
           <Download className="size-4" /> Stáhnout {phase.fileName}
         </Button>
