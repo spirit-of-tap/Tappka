@@ -32,6 +32,7 @@ describe("navigation config", () => {
   it("pins the feature urls", () => {
     expect(NAV_MODULES.filter((m) => m.feature).map((m) => m.url)).toEqual([
       "/schuzky",
+      "/crossy",
       "/koucovani",
       "/tymova-reflexe",
       "/tymovy-denik",
@@ -67,6 +68,7 @@ describe("navigation config", () => {
     const map: Record<string, string> = {
       "/schuzky": "customerMeetings",
       "/koucovani": "coaching",
+      "/crossy": "crossfertilization",
       "/tymova-reflexe": "teamReflection",
       "/tymovy-denik": "teamDiary",
       "/rocket-model": "rocketModel",
@@ -150,6 +152,7 @@ describe("getHubModules", () => {
       "/cas",
       "/tymove-dokumenty",
       "/koucovani",
+      "/crossy",
       "/birth-giving",
       "/osobnostni-testy",
     ]);
@@ -177,6 +180,7 @@ describe("getHubModules", () => {
       "/rocket-model",
       "/tymove-dokumenty",
       "/koucovani",
+      "/crossy",
       "/birth-giving",
       "/osobnostni-testy",
     ]);
@@ -221,7 +225,7 @@ describe("getHubModules", () => {
   });
 
   it("excludes Dashboard and Komunita (permanent bottom-bar tabs)", () => {
-    expect(MODULE_HUB_ORDER).toHaveLength(15);
+    expect(MODULE_HUB_ORDER).toHaveLength(16);
     expect(MODULE_HUB_ORDER).not.toContain("/");
     expect(MODULE_HUB_ORDER).not.toContain("/komunita");
   });
@@ -258,6 +262,7 @@ describe("getHubModules", () => {
       "/rocket-model",
       "/tymove-dokumenty",
       "/koucovani",
+      "/crossy",
       "/birth-giving",
       "/osobnostni-testy",
     ]);

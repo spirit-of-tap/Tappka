@@ -576,6 +576,79 @@ export type Database = {
           },
         ]
       }
+      crossfertilizations: {
+        Row: {
+          coach: string | null
+          created_at: string
+          ends_at: string | null
+          goal: string | null
+          host_team: string | null
+          id: string
+          kind: Database["public"]["Enums"]["cross_kind"]
+          learning_contract_link: string | null
+          profile_id: string
+          starts_at: string | null
+          takeaway: string | null
+          topic: string | null
+          training_session_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          coach?: string | null
+          created_at?: string
+          ends_at?: string | null
+          goal?: string | null
+          host_team?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["cross_kind"]
+          learning_contract_link?: string | null
+          profile_id: string
+          starts_at?: string | null
+          takeaway?: string | null
+          topic?: string | null
+          training_session_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          coach?: string | null
+          created_at?: string
+          ends_at?: string | null
+          goal?: string | null
+          host_team?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["cross_kind"]
+          learning_contract_link?: string | null
+          profile_id?: string
+          starts_at?: string | null
+          takeaway?: string | null
+          topic?: string | null
+          training_session_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crossfertilizations_guest_fkey"
+            columns: ["training_session_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "training_session_guests"
+            referencedColumns: ["training_session_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "crossfertilizations_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crossfertilizations_training_session_id_fkey"
+            columns: ["training_session_id"]
+            isOneToOne: false
+            referencedRelation: "training_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_meetings: {
         Row: {
           company: string
@@ -3733,7 +3806,7 @@ export type Database = {
         Returns: undefined
       }
       remove_training_session_guest: {
-        Args: { p_session_id: string; p_profile_id: string }
+        Args: { p_profile_id: string; p_session_id: string }
         Returns: number
       }
       search_training_sessions: { Args: { p_query: string }; Returns: string[] }
@@ -3765,6 +3838,12 @@ export type Database = {
       calendar_sync_status: "synced" | "removed" | "failed"
       content_source_kind: "podcast" | "conference" | "program" | "other"
       content_source_status: "pending_review" | "approved" | "archived"
+      cross_kind:
+        | "training_session"
+        | "business_meeting"
+        | "project_meeting"
+        | "tap_spirit"
+        | "other"
       personality_test_type:
         | "gallup"
         | "mbti"
@@ -3930,6 +4009,13 @@ export const Constants = {
       calendar_sync_status: ["synced", "removed", "failed"],
       content_source_kind: ["podcast", "conference", "program", "other"],
       content_source_status: ["pending_review", "approved", "archived"],
+      cross_kind: [
+        "training_session",
+        "business_meeting",
+        "project_meeting",
+        "tap_spirit",
+        "other",
+      ],
       personality_test_type: [
         "gallup",
         "mbti",

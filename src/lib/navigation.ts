@@ -12,6 +12,7 @@ import {
   NotebookPen,
   Presentation,
   Rocket,
+  Shuffle,
   Timer,
   Users,
   Wrench,
@@ -50,6 +51,7 @@ export const NAV_MODULES: NavModule[] = [
   { title: "Komunita", url: "/komunita", icon: Users, description: "Lidé, týmy a profily v Tiimiakatemii." },
   { title: "Komunitní kasa", url: "/komunitni-kasa", icon: KasaIcon, description: "Stav kasy, kam jdou peníze, pravidla a značka." },
   { title: "Zák. schůzky", url: "/schuzky", group: "individual", icon: Handshake, feature: "customerMeetings", description: "Evidence zákaznických schůzek." },
+  { title: "Crossy", url: "/crossy", group: "individual", icon: Shuffle, feature: "crossfertilization", description: "Crossy u jiných týmů a v komunitě, s reflexí pro portfolio." },
   { title: "Koučování", url: "/koucovani", group: "individual", icon: GraduationCap, feature: "coaching", description: "Evidence koučovacích sezení." },
   { title: "Týmová reflexe", url: "/tymova-reflexe", group: "team", icon: NotebookPen, feature: "teamReflection", description: "Reflexe týmové spolupráce a ročníková hodnocení." },
   { title: "Týmový deník", url: "/tymovy-denik", group: "team", icon: Activity, feature: "teamDiary", description: "Denní zápisy a přehled týmových aktivit." },
@@ -81,6 +83,7 @@ export const MODULE_HUB_ORDER: string[] = [
   "/rocket-model",
   "/tymove-dokumenty",
   "/koucovani",
+  "/crossy",
   "/birth-giving",
   "/osobnostni-testy",
 ];

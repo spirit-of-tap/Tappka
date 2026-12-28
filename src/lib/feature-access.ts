@@ -8,6 +8,7 @@ export const BETA_FEATURES = {
   personalityTests: ["B"],
   birthGiving: ["B"],
   rocketModel: ["B"],
+  crossfertilization: ["B"],
   portfolio: ["B"],
   dashboardMetrics: ["B"],
 } as const
