@@ -429,6 +429,14 @@ export async function seedTrainingSession(
   return { sessionId: rows[0].id, topic };
 }
 
+/** Signs a profile up as a cross guest of a training session (bypasses join_training_session). */
+export async function seedGuest(sessionId: string, profileId: string): Promise<void> {
+  await restFetch("/training_session_guests", "POST", {
+    training_session_id: sessionId,
+    profile_id: profileId,
+  });
+}
+
 /** Service-role read through PostgREST; throws on query errors (e.g. ambiguous embeds). */
 export async function selectRows(table: string, select: string, filter: string): Promise<unknown[]> {
   return (await restFetch(`/${table}?select=${encodeURIComponent(select)}&${filter}`, "GET")) as unknown[];
