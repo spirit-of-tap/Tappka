@@ -5,9 +5,20 @@ import { getCurrentUserProfile } from '@/lib/auth-helpers';
 import { resolveEssayPoints } from '@/lib/books/points';
 import { BOOK_CATEGORY_LABELS } from '@/lib/books/types';
 import { tagNamesFromJoin } from '@/lib/books/tags';
+import { listCrossEntries, listJoinedCrossSessions } from '@/lib/crossfertilizations/queries';
+import { buildCrossRows } from '@/lib/crossfertilizations/rows';
+import {
+  CROSS_SHEET_CAPACITY,
+  CROSS_SHEET_NAME,
+  patchCrossfertilizaceSheetXml,
+  toPortfolioCrossRows,
+} from '@/lib/portfolio/generate-crossfertilizace-sheet';
 import { patchEsejeSheetXml } from '@/lib/portfolio/generate-eseje-sheet';
+import { resolveSheetPath } from '@/lib/portfolio/sheet-xml';
 import { CONTENT_SOURCE_KIND_LABELS } from '@/lib/content-sources/types';
 import type { ContentSourceKind } from '@/lib/content-sources/types';
+
+const ESEJE_SHEET_NAME = 'Eseje';
 
 interface PortfolioContentSourceRow {
   kind: ContentSourceKind;
@@ -34,6 +45,12 @@ export async function POST(request: NextRequest) {
   const formData = await request.formData();
   const file = formData.get('file') as File | null;
   if (!file) return NextResponse.json({ error: 'Soubor chybí' }, { status: 400 });
+
+  // Sheets the student ticked; older clients send none and get just Eseje.
+  const requested = formData.getAll('sheets').filter((v): v is string => typeof v === 'string');
+  const fillEseje = requested.length === 0 || requested.includes(ESEJE_SHEET_NAME);
+  const fillCrosses = requested.includes(CROSS_SHEET_NAME);
+  if (!fillEseje && !fillCrosses) return NextResponse.json({ error: 'Není vybraný žádný list' }, { status: 400 });
 
   const origin = request.headers.get('origin') ?? `https://${request.headers.get('host')}`;
 
@@ -104,29 +121,32 @@ export async function POST(request: NextRequest) {
     };
   });
 
-  // Load the xlsx as a ZIP and surgically patch only the Eseje worksheet XML.
+  // Load the xlsx as a ZIP and surgically patch only the selected worksheets' XML.
   // Everything else (styles, drawings, images, formulas, other sheets) stays untouched.
   const JSZip = (await import('jszip')).default;
   const arrayBuf = await file.arrayBuffer();
   const zip = await JSZip.loadAsync(arrayBuf);
 
-  // Resolve Eseje sheet filename from workbook relationships
-  const wbXml = await zip.file('xl/workbook.xml')!.async('string');
-  const wbRelsXml = await zip.file('xl/_rels/workbook.xml.rels')!.async('string');
+  if (fillEseje) {
+    const esejePath = await resolveSheetPath(zip, ESEJE_SHEET_NAME);
+    if (!esejePath) return NextResponse.json({ error: 'List "Eseje" nenalezen v souboru' }, { status: 400 });
+    const esejeXml = await zip.file(esejePath)!.async('string');
+    zip.file(esejePath, patchEsejeSheetXml(esejeXml, rows));
+  }
 
-  const esejeRid =
-    wbXml.match(/name="Eseje"[^>]*r:id="([^"]+)"/)?.[1] ??
-    wbXml.match(/r:id="([^"]+)"[^>]*name="Eseje"/)?.[1];
-  if (!esejeRid) return NextResponse.json({ error: 'List "Eseje" nenalezen v souboru' }, { status: 400 });
-
-  const esejeTarget = wbRelsXml.match(new RegExp(`Id="${esejeRid}"[^>]*Target="([^"]+)"`))?.[1];
-  if (!esejeTarget) return NextResponse.json({ error: 'Soubor listu "Eseje" nenalezen' }, { status: 400 });
-
-  const esejeEntry = zip.file(`xl/${esejeTarget}`);
-  if (!esejeEntry) return NextResponse.json({ error: 'XML listu "Eseje" nenalezeno' }, { status: 400 });
-
-  const esejeXml = await esejeEntry.async('string');
-  zip.file(`xl/${esejeTarget}`, patchEsejeSheetXml(esejeXml, rows));
+  let crossCount = 0;
+  if (fillCrosses) {
+    const crossPath = await resolveSheetPath(zip, CROSS_SHEET_NAME);
+    if (!crossPath) return NextResponse.json({ error: 'List "Crossfertilizace" nenalezen v souboru' }, { status: 400 });
+    const [sessions, entries] = await Promise.all([
+      listJoinedCrossSessions(supabase, profile.id),
+      listCrossEntries(supabase, profile.id),
+    ]);
+    const crossRows = toPortfolioCrossRows(buildCrossRows(sessions, entries, new Date()));
+    crossCount = crossRows.length;
+    const crossXml = await zip.file(crossPath)!.async('string');
+    zip.file(crossPath, patchCrossfertilizaceSheetXml(crossXml, crossRows));
+  }
 
   const outputBuffer = await zip.generateAsync({
     type: 'arraybuffer',
@@ -138,7 +158,9 @@ export async function POST(request: NextRequest) {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-      'X-Essay-Count': String(rows.length),
+      'X-Essay-Count': fillEseje ? String(rows.length) : '0',
+      'X-Cross-Count': String(crossCount),
+      'X-Cross-Capacity': String(CROSS_SHEET_CAPACITY),
     },
   });
 }

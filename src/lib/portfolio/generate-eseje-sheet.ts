@@ -1,3 +1,4 @@
+import { esc, getStyle } from './sheet-xml';
 import type { PortfolioEsejeRow } from './types';
 
 const DATA_START_ROW = 33;
@@ -10,15 +11,6 @@ const EXCEL_VALID_CATEGORIES = new Set([
 
 function toExcelCategory(category: string): string {
   return EXCEL_VALID_CATEGORIES.has(category) ? category : 'Jiné';
-}
-
-function esc(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function getStyle(rowXml: string, col: string, rowNum: number): string {
-  const m = rowXml.match(new RegExp(`<c r="${col}${rowNum}"[^>]*s="(\\d+)"[^>]*>`));
-  return m?.[1] ?? '0';
 }
 
 export function patchEsejeSheetXml(xml: string, rows: PortfolioEsejeRow[]): string {
